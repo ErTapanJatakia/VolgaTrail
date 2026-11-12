@@ -2,7 +2,7 @@
 
 Standalone travel-destination website prototype migrated from `ErTapanJatakia/Web_Projects` project 007.
 
-Source: https://github.com/ErTapanJatakia/Web_Projects/tree/main/007-travel-destination-page
+Migration origin: the original Web_Projects workspace; all required project files and source documentation are preserved in this destination repository.
 
 ## Run
 Open `index.html` in a modern browser or serve this directory with a static HTTP server.
