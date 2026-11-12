@@ -1,8 +1,6 @@
 # Roamora
 
-Standalone travel-destination website prototype migrated from `ErTapanJatakia/Web_Projects` project 007.
-
-Migration origin: the original Web_Projects workspace; all required project files and source documentation are preserved in this destination repository.
+Standalone travel-destination website prototype.
 
 ## Run
 Open `index.html` in a modern browser or serve this directory with a static HTTP server.
