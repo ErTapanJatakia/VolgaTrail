@@ -26,6 +26,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
     var english by remember { mutableStateOf(store.loadEnglish()) }
     var screen by remember { mutableStateOf(Screen.TRIPS) }
     var guideQuery by remember { mutableStateOf("") }
+    var plannedDestination by remember { mutableStateOf<String?>(null) }
     val trips = remember { mutableStateListOf<Trip>().apply { addAll(store.loadTrips()) } }
     val expenses = remember { mutableStateListOf<Expense>().apply { addAll(store.loadExpenses()) } }
     val packing = remember { mutableStateListOf<PackingItem>().apply {
@@ -178,6 +179,12 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(t("Совет путешественнику", "Travel note"), style = MaterialTheme.typography.labelLarge)
                                 Text(if (english) guide.tipsEn else guide.tipsRu, style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.height(10.dp))
+                                Button(onClick = {
+                                    plannedDestination = if (english) guide.nameEn else guide.nameRu
+                                    editingTrip = null
+                                    showTripDialog = true
+                                }) { Text(t("Запланировать поездку", "Plan a trip here")) }
                             }
                         }
                     }
@@ -190,7 +197,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
         }
     }
 
-    if (showTripDialog) TripDialog(english, editingTrip, onDismiss = { showTripDialog = false; editingTrip = null }) { draft ->
+    if (showTripDialog) TripDialog(english, editingTrip, plannedDestination, onDismiss = { showTripDialog = false; editingTrip = null; plannedDestination = null }) { draft ->
         if (draft.validationError() == null) {
             val existing = editingTrip
             if (existing == null) {
@@ -202,6 +209,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
             store.saveTrips(trips)
             showTripDialog = false
             editingTrip = null
+            plannedDestination = null
         }
     }
     if (showExpenseDialog) ExpenseDialog(english, trips.toList(), editingExpense, onDismiss = { showExpenseDialog = false; editingExpense = null }) { draft ->
@@ -232,9 +240,9 @@ private fun EmptyState(message: String) {
 }
 
 @Composable
-private fun TripDialog(english: Boolean, initial: Trip?, onDismiss: () -> Unit, onSave: (TripDraft) -> Unit) {
+private fun TripDialog(english: Boolean, initial: Trip?, initialDestination: String?, onDismiss: () -> Unit, onSave: (TripDraft) -> Unit) {
     var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
-    var destination by remember(initial?.id) { mutableStateOf(initial?.destination.orEmpty()) }
+    var destination by remember(initial?.id, initialDestination) { mutableStateOf(initial?.destination ?: initialDestination.orEmpty()) }
     var start by remember(initial?.id) { mutableStateOf(initial?.startDate.orEmpty()) }
     var end by remember(initial?.id) { mutableStateOf(initial?.endDate.orEmpty()) }
     var notes by remember(initial?.id) { mutableStateOf(initial?.notes.orEmpty()) }
