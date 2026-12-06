@@ -29,6 +29,18 @@ class TripModelTest {
         assertTrue(TripDraft("Поездка", "Казань", "2027-06-10", "2027-06-05", "").validationError() != null)
     }
 
+    @Test fun expenseCanBeAssociatedWithATrip() {
+        val draft = ExpenseDraft("Train", 1250.0, 42L)
+        assertEquals(42L, draft.tripId)
+        assertEquals(null, draft.validationError())
+    }
+
+    @Test fun expenseCanRemainUnassignedToATrip() {
+        val draft = ExpenseDraft("Coffee", 180.0)
+        assertEquals(null, draft.tripId)
+        assertEquals(null, draft.validationError())
+    }
+
     @Test fun expenseAmountMustBePositive() {
         assertTrue(ExpenseDraft("Обед", 0.0).validationError() != null)
     }
