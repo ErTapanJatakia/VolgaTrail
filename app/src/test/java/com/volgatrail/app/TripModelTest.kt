@@ -9,11 +9,28 @@ class TripModelTest {
         assertTrue(TripDraft("", "Казань", "", "", "").validationError() != null)
     }
 
+    @Test fun blankDestinationIsRejected() {
+        assertTrue(TripDraft("Летняя поездка", " ", "", "", "").validationError() != null)
+    }
+
     @Test fun validTripDraftIsAccepted() {
         assertEquals(null, TripDraft("Летняя поездка", "Казань", "2027-06-01", "2027-06-05", "").validationError())
     }
 
+    @Test fun malformedTripDateIsRejected() {
+        assertTrue(TripDraft("Поездка", "Казань", "01-06-2027", "", "").validationError() != null)
+    }
+
+    @Test fun endDateBeforeStartDateIsRejected() {
+        assertTrue(TripDraft("Поездка", "Казань", "2027-06-10", "2027-06-05", "").validationError() != null)
+    }
+
     @Test fun expenseAmountMustBePositive() {
         assertTrue(ExpenseDraft("Обед", 0.0).validationError() != null)
+    }
+
+    @Test fun nonFiniteExpenseAmountIsRejected() {
+        assertTrue(ExpenseDraft("Обед", Double.NaN).validationError() != null)
+        assertTrue(ExpenseDraft("Обед", Double.POSITIVE_INFINITY).validationError() != null)
     }
 }
