@@ -58,6 +58,21 @@ class TripModelTest {
         assertTrue(ExpenseDraft("Обед", 0.0).validationError() != null)
     }
 
+    @Test fun firstLaunchGetsDefaultPackingChecklist() {
+        val items = initialPackingItems(emptyList(), hasSavedList = false)
+        assertEquals(5, items.size)
+        assertTrue(items.all { !it.packed })
+    }
+
+    @Test fun deliberatelyEmptyPackingChecklistStaysEmpty() {
+        assertTrue(initialPackingItems(emptyList(), hasSavedList = true).isEmpty())
+    }
+
+    @Test fun savedPackingChecklistIsPreservedExactly() {
+        val saved = listOf(PackingItem(91L, "Camera", true))
+        assertEquals(saved, initialPackingItems(saved, hasSavedList = true))
+    }
+
     @Test fun nonFiniteExpenseAmountIsRejected() {
         assertTrue(ExpenseDraft("Обед", Double.NaN).validationError() != null)
         assertTrue(ExpenseDraft("Обед", Double.POSITIVE_INFINITY).validationError() != null)
