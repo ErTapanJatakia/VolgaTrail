@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -62,7 +63,8 @@ private fun VolgaTrailApp(store: LocalTripStore) {
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.fillMaxWidth().widthIn(max = 760.dp).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(12.dp))
             when (screen) {
                 Screen.TRIPS -> {
@@ -157,12 +159,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                         label = { Text(t("Поиск города или региона", "Search city or region")) },
                         singleLine = true
                     )
-                    val guides = DestinationGuides.all.filter { guide ->
-                        guide.nameRu.contains(guideQuery, ignoreCase = true) ||
-                            guide.nameEn.contains(guideQuery, ignoreCase = true) ||
-                            guide.regionRu.contains(guideQuery, ignoreCase = true) ||
-                            guide.regionEn.contains(guideQuery, ignoreCase = true)
-                    }
+                    val guides = DestinationGuides.all.filter { it.matches(guideQuery) }
                     if (guides.isEmpty()) EmptyState(t("Ничего не найдено.", "No destinations found."))
                     guides.forEach { guide ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -194,6 +191,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
             Spacer(Modifier.height(28.dp))
             Text(t("Все данные хранятся только на этом устройстве.", "All data is stored locally on this device."), style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(12.dp))
+            }
         }
     }
 
