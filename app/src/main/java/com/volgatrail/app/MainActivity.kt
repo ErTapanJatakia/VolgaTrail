@@ -19,12 +19,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { TRIPS, PACKING, EXPENSES }
+private enum class Screen { TRIPS, PACKING, EXPENSES, GUIDES }
 
 @Composable
 private fun VolgaTrailApp(store: LocalTripStore) {
     var english by remember { mutableStateOf(store.loadEnglish()) }
     var screen by remember { mutableStateOf(Screen.TRIPS) }
+    var guideQuery by remember { mutableStateOf("") }
     val trips = remember { mutableStateListOf<Trip>().apply { addAll(store.loadTrips()) } }
     val expenses = remember { mutableStateListOf<Expense>().apply { addAll(store.loadExpenses()) } }
     val packing = remember { mutableStateListOf<PackingItem>().apply {
@@ -56,6 +57,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                 NavigationBarItem(selected = screen == Screen.TRIPS, onClick = { screen = Screen.TRIPS }, icon = { Text("✈") }, label = { Text(t("Поездки", "Trips")) })
                 NavigationBarItem(selected = screen == Screen.PACKING, onClick = { screen = Screen.PACKING }, icon = { Text("✓") }, label = { Text(t("Список", "Packing")) })
                 NavigationBarItem(selected = screen == Screen.EXPENSES, onClick = { screen = Screen.EXPENSES }, icon = { Text("₽") }, label = { Text(t("Расходы", "Expenses")) })
+                NavigationBarItem(selected = screen == Screen.GUIDES, onClick = { screen = Screen.GUIDES }, icon = { Text("⌖") }, label = { Text(t("Гид", "Guide")) })
             }
         }
     ) { padding ->
@@ -143,6 +145,43 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
                     Text(t("Итого", "Total"), style = MaterialTheme.typography.titleMedium)
                     Text("₽ ${"%.2f".format(Locale.US, expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium)
+                }
+                Screen.GUIDES -> {
+                    Text(t("Путеводитель по России", "Explore Russia"), style = MaterialTheme.typography.titleLarge)
+                    Text(t("Краткие справки доступны без интернета. Проверяйте актуальные условия перед поездкой.", "Compact guides are available offline. Check current conditions before travelling."), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = guideQuery,
+                        onValueChange = { guideQuery = it },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        label = { Text(t("Поиск города или региона", "Search city or region")) },
+                        singleLine = true
+                    )
+                    val guides = DestinationGuides.all.filter { guide ->
+                        guide.nameRu.contains(guideQuery, ignoreCase = true) ||
+                            guide.nameEn.contains(guideQuery, ignoreCase = true) ||
+                            guide.regionRu.contains(guideQuery, ignoreCase = true) ||
+                            guide.regionEn.contains(guideQuery, ignoreCase = true)
+                    }
+                    if (guides.isEmpty()) EmptyState(t("Ничего не найдено.", "No destinations found."))
+                    guides.forEach { guide ->
+                        Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(if (english) guide.nameEn else guide.nameRu, style = MaterialTheme.typography.titleMedium)
+                                Text(if (english) guide.regionEn else guide.regionRu, style = MaterialTheme.typography.labelMedium)
+                                Spacer(Modifier.height(6.dp))
+                                Text(if (english) guide.summaryEn else guide.summaryRu)
+                                Spacer(Modifier.height(8.dp))
+                                Text(t("Что посмотреть", "Highlights"), style = MaterialTheme.typography.labelLarge)
+                                (if (english) guide.highlightsEn else guide.highlightsRu).forEach { highlight ->
+                                    Text("• $highlight", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(t("Совет путешественнику", "Travel note"), style = MaterialTheme.typography.labelLarge)
+                                Text(if (english) guide.tipsEn else guide.tipsRu, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Text(t("Справочная информация не заменяет проверку расписаний, цен и правил доступа.", "Guide content is informational; verify schedules, prices and access rules separately."), style = MaterialTheme.typography.bodySmall)
                 }
             }
             Spacer(Modifier.height(28.dp))
