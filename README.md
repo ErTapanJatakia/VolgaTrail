@@ -1,11 +1,50 @@
-# Roamora
+# VolgaTrail
 
-Standalone travel-destination website prototype.
+**An offline-first Russian domestic travel companion for Android.**
 
-## Run
-Open `index.html` in a modern browser or serve this directory with a static HTTP server.
+VolgaTrail is being developed in this repository using the existing Roamora project as its starting point. The Android application is the active product; the original static Roamora travel-page prototype is retained unchanged as legacy source material.
 
-## Status
-Static brochure prototype. This is a source migration, not production-readiness certification; runtime QA has not been performed during migration. Review accessibility, responsive behavior, external resources and security before public deployment.
+## Product direction
 
-Original source README is preserved as `SOURCE-README.md`.
+- **Application:** VolgaTrail
+- **Android application ID:** `com.volgatrail.app`
+- **Technology:** Kotlin, Jetpack Compose, Material 3
+- **Default language:** Russian (`ru-RU`); English (`en-IN`) is available in-app
+- **Storage:** Local device storage; core features work offline
+- **Copyright:** All Rights Reserved
+
+## Initial V1 foundation
+
+- Create and manage trips with destination, dates, route notes and destination notes
+- Maintain a reusable packing checklist with saved completion state
+- Record trip expenses in Russian rubles, link them to trips and view totals
+- Browse seven bundled bilingual destination guides with offline city and regional search
+- Persist trip, checklist and expense data locally on the device
+- Adaptive Compose layouts for phone and tablet form factors
+
+The initial offline guide catalogue covers Moscow, Saint Petersburg, Kazan, Nizhny Novgorod, Yekaterinburg, Sochi and Kaliningrad. Guide notes are evergreen planning prompts; schedules, prices and access rules must be checked separately. Itinerary sharing remains a future expansion item.
+
+## Build
+
+The project uses JDK 17, Android Gradle Plugin 8.7.3 and Gradle 8.9.
+
+```bash
+gradle test
+gradle assembleDebug
+```
+
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions runs a focused Android test/build workflow for relevant changes. Release signing will be configured separately with a VolgaTrail-specific keystore and GitHub Actions secrets; private signing material must never be committed.
+
+## Privacy and offline operation
+
+The initial application requests no network permission and stores user-entered trip information, packing progress and expenses locally. Android automatic backup is disabled in the application manifest. No account, analytics SDK, advertising SDK or paid backend is part of the V1 foundation.
+
+## Legacy source preservation
+
+The original Roamora HTML/CSS/JavaScript prototype and its source README are intentionally retained. They are not part of the Android build and are not deleted as part of this migration.
+
+## Publication preparation
+
+RuStore listing copy, final icon artwork, support contact and release signing will be finalized closer to publication. Physical device acceptance and screenshot production are excluded from this 10-app sprint.
