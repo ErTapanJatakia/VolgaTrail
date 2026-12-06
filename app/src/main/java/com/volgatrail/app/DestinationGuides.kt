@@ -12,7 +12,13 @@ data class DestinationGuide(
     val highlightsEn: List<String>,
     val tipsRu: String,
     val tipsEn: String
-)
+) {
+    fun matches(query: String): Boolean {
+        val normalized = query.trim()
+        if (normalized.isEmpty()) return true
+        return listOf(nameRu, nameEn, regionRu, regionEn).any { it.contains(normalized, ignoreCase = true) }
+    }
+}
 
 object DestinationGuides {
     val all: List<DestinationGuide> = listOf(
