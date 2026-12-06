@@ -28,4 +28,23 @@ class DestinationGuideTest {
     @Test fun initialGuideCollectionIncludesSevenDestinations() {
         assertEquals(7, DestinationGuides.all.size)
     }
+
+    @Test fun blankSearchReturnsEveryGuide() {
+        assertEquals(DestinationGuides.all.size, DestinationGuides.all.count { it.matches("") })
+        assertEquals(DestinationGuides.all.size, DestinationGuides.all.count { it.matches("   ") })
+    }
+
+    @Test fun russianCityAndRegionSearchIsCaseInsensitive() {
+        assertTrue(DestinationGuides.all.first { it.id == "kazan" }.matches("КАЗАНЬ"))
+        assertTrue(DestinationGuides.all.first { it.id == "kazan" }.matches("татарстан"))
+    }
+
+    @Test fun englishCityAndRegionSearchIsCaseInsensitive() {
+        assertTrue(DestinationGuides.all.first { it.id == "kaliningrad" }.matches("KALININGRAD"))
+        assertTrue(DestinationGuides.all.first { it.id == "kaliningrad" }.matches("oblast"))
+    }
+
+    @Test fun unrelatedSearchDoesNotMatchAnyGuide() {
+        assertTrue(DestinationGuides.all.none { it.matches("Atlantis") })
+    }
 }
