@@ -31,6 +31,17 @@ data class ExpenseDraft(val title: String, val amount: Double, val tripId: Long?
 data class Expense(val id: Long, val title: String, val amount: Double, val tripId: Long? = null)
 data class PackingItem(val id: Long, val label: String, val packed: Boolean)
 
+fun initialPackingItems(saved: List<PackingItem>, hasSavedList: Boolean): List<PackingItem> {
+    if (hasSavedList) return saved
+    return listOf(
+        "Документы / Documents",
+        "Телефон и зарядное устройство / Phone charger",
+        "Лекарства / Medication",
+        "Одежда / Clothing",
+        "Бутылка воды / Water bottle"
+    ).mapIndexed { index, label -> PackingItem(index.toLong(), label, false) }
+}
+
 class LocalTripStore(context: Context) {
     private val prefs = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
 
@@ -58,6 +69,8 @@ class LocalTripStore(context: Context) {
         items.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("amount", it.amount).put("tripId", it.tripId ?: JSONObject.NULL)) }
         prefs.edit().putString("expenses", a.toString()).apply()
     }
+
+    fun hasSavedPackingList(): Boolean = prefs.contains("packing")
 
     fun loadPacking(): List<PackingItem> = runCatching {
         val a = JSONArray(prefs.getString("packing", "[]"))
