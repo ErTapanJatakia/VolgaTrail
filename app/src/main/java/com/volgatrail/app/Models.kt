@@ -7,7 +7,7 @@ import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-data class TripDraft(val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String) {
+data class TripDraft(val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String, val itineraryStops: List<String> = emptyList()) {
     fun validationError(): String? {
         if (name.isBlank() || destination.isBlank()) return "Trip name and destination are required"
         if (startDate.isNotBlank() && !isValidIsoDate(startDate)) return "Use a valid date in YYYY-MM-DD format for the start date"
@@ -24,7 +24,7 @@ private fun isValidIsoDate(value: String): Boolean {
     return parsed != null && position.index == value.length && format.format(parsed) == value
 }
 
-data class Trip(val id: Long, val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String)
+data class Trip(val id: Long, val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String, val itineraryStops: List<String> = emptyList())
 data class ExpenseDraft(val title: String, val amount: Double, val tripId: Long? = null) {
     fun validationError(): String? = if (title.isBlank() || !amount.isFinite() || amount <= 0.0) "Enter a description and a positive amount" else null
 }
@@ -39,12 +39,12 @@ class LocalTripStore(context: Context) {
 
     fun loadTrips(): List<Trip> = runCatching {
         val a = JSONArray(prefs.getString("trips", "[]"))
-        (0 until a.length()).map { i -> a.getJSONObject(i).let { Trip(it.getLong("id"), it.getString("name"), it.getString("destination"), it.optString("start"), it.optString("end"), it.optString("notes")) } }
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { Trip(it.getLong("id"), it.getString("name"), it.getString("destination"), it.optString("start"), it.optString("end"), it.optString("notes"), it.optJSONArray("stops")?.let { stops -> (0 until stops.length()).map { index -> stops.optString(index) }.filter { stop -> stop.isNotBlank() } } ?: emptyList()) } }
     }.getOrDefault(emptyList())
 
     fun saveTrips(items: List<Trip>) {
         val a = JSONArray()
-        items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("destination", it.destination).put("start", it.startDate).put("end", it.endDate).put("notes", it.notes)) }
+        items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("destination", it.destination).put("start", it.startDate).put("end", it.endDate).put("notes", it.notes).put("stops", JSONArray(it.itineraryStops))) }
         prefs.edit().putString("trips", a.toString()).apply()
     }
 
