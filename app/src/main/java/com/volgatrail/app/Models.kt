@@ -3,16 +3,27 @@ package com.volgatrail.app
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 data class TripDraft(val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String) {
     fun validationError(): String? {
         if (name.isBlank() || destination.isBlank()) return "Trip name and destination are required"
-        if (startDate.isNotBlank() && !startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return "Use YYYY-MM-DD for the start date"
-        if (endDate.isNotBlank() && !endDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return "Use YYYY-MM-DD for the end date"
+        if (startDate.isNotBlank() && !isValidIsoDate(startDate)) return "Use a valid date in YYYY-MM-DD format for the start date"
+        if (endDate.isNotBlank() && !isValidIsoDate(endDate)) return "Use a valid date in YYYY-MM-DD format for the end date"
         if (startDate.isNotBlank() && endDate.isNotBlank() && startDate > endDate) return "End date must not be before start date"
         return null
     }
 }
+private fun isValidIsoDate(value: String): Boolean {
+    if (!value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return false
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { isLenient = false }
+    val position = ParsePosition(0)
+    val parsed = format.parse(value, position)
+    return parsed != null && position.index == value.length && format.format(parsed) == value
+}
+
 data class Trip(val id: Long, val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String)
 data class ExpenseDraft(val title: String, val amount: Double) {
     fun validationError(): String? = if (title.isBlank() || !amount.isFinite() || amount <= 0.0) "Enter a description and a positive amount" else null
