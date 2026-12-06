@@ -25,6 +25,18 @@ class TripModelTest {
         assertTrue(TripDraft("Поездка", "Казань", "2027-02-30", "", "").validationError() != null)
     }
 
+    @Test fun leapDayIsAcceptedInLeapYear() {
+        assertEquals(null, TripDraft("Поездка", "Казань", "2028-02-29", "", "").validationError())
+    }
+
+    @Test fun leapDayIsRejectedOutsideLeapYear() {
+        assertTrue(TripDraft("Поездка", "Казань", "2027-02-29", "", "").validationError() != null)
+    }
+
+    @Test fun trailingCharactersInDateAreRejected() {
+        assertTrue(TripDraft("Поездка", "Казань", "2027-06-01abc", "", "").validationError() != null)
+    }
+
     @Test fun endDateBeforeStartDateIsRejected() {
         assertTrue(TripDraft("Поездка", "Казань", "2027-06-10", "2027-06-05", "").validationError() != null)
     }
