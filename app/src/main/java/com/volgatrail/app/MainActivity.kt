@@ -80,7 +80,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(trip.name, style = MaterialTheme.typography.titleMedium)
                                 Text("📍 ${trip.destination}")
-                                val tripExpenses = expenses.filter { it.tripId == trip.id }
+                                val tripExpenses = expensesForTrip(expenses, trip.id)
                                 if (tripExpenses.isNotEmpty()) {
                                     Text(t("Расходы: ", "Expenses: ") + "₽ ${"%.2f".format(Locale.US, tripExpenses.sumOf { it.amount })}", style = MaterialTheme.typography.bodySmall)
                                 }
@@ -96,9 +96,9 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                                     TextButton(onClick = { editingTrip = trip; showTripDialog = true }) { Text(t("Изменить", "Edit")) }
                                     TextButton(onClick = {
                                         trips.remove(trip)
-                                        expenses.indices.forEach { index ->
-                                            if (expenses[index].tripId == trip.id) expenses[index] = expenses[index].copy(tripId = null)
-                                        }
+                                        val detachedExpenses = detachExpensesFromTrip(expenses, trip.id)
+                                        expenses.clear()
+                                        expenses.addAll(detachedExpenses)
                                         store.saveTrips(trips)
                                         store.saveExpenses(expenses)
                                     }) { Text(t("Удалить", "Delete")) }
@@ -160,7 +160,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                     }
                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
                     Text(t("Итого", "Total"), style = MaterialTheme.typography.titleMedium)
-                    Text("₽ ${"%.2f".format(Locale.US, expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium)
+                    Text("₽ ${"%.2f".format(Locale.US, totalExpenses(expenses))}", style = MaterialTheme.typography.headlineMedium)
                 }
                 Screen.GUIDES -> {
                     Text(t("Путеводитель по России", "Explore Russia"), style = MaterialTheme.typography.titleLarge)
