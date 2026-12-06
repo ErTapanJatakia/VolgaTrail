@@ -25,7 +25,7 @@ private fun isValidIsoDate(value: String): Boolean {
 }
 
 data class Trip(val id: Long, val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String)
-data class ExpenseDraft(val title: String, val amount: Double) {
+data class ExpenseDraft(val title: String, val amount: Double, val tripId: Long? = null) {
     fun validationError(): String? = if (title.isBlank() || !amount.isFinite() || amount <= 0.0) "Enter a description and a positive amount" else null
 }
 data class Expense(val id: Long, val title: String, val amount: Double, val tripId: Long? = null)
