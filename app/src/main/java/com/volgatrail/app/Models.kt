@@ -5,7 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class TripDraft(val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String) {
-    fun validationError(): String? = if (name.isBlank() || destination.isBlank()) "Trip name and destination are required" else null
+    fun validationError(): String? {
+        if (name.isBlank() || destination.isBlank()) return "Trip name and destination are required"
+        if (startDate.isNotBlank() && !startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return "Use YYYY-MM-DD for the start date"
+        if (endDate.isNotBlank() && !endDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return "Use YYYY-MM-DD for the end date"
+        if (startDate.isNotBlank() && endDate.isNotBlank() && startDate > endDate) return "End date must not be before start date"
+        return null
+    }
 }
 data class Trip(val id: Long, val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String)
 data class ExpenseDraft(val title: String, val amount: Double) {
@@ -16,28 +22,37 @@ data class PackingItem(val id: Long, val label: String, val packed: Boolean)
 
 class LocalTripStore(context: Context) {
     private val prefs = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+
+    fun loadEnglish(): Boolean = prefs.getBoolean("english", false)
+    fun saveEnglish(value: Boolean) { prefs.edit().putBoolean("english", value).apply() }
+
     fun loadTrips(): List<Trip> = runCatching {
         val a = JSONArray(prefs.getString("trips", "[]"))
         (0 until a.length()).map { i -> a.getJSONObject(i).let { Trip(it.getLong("id"), it.getString("name"), it.getString("destination"), it.optString("start"), it.optString("end"), it.optString("notes")) } }
     }.getOrDefault(emptyList())
+
     fun saveTrips(items: List<Trip>) {
         val a = JSONArray()
         items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("destination", it.destination).put("start", it.startDate).put("end", it.endDate).put("notes", it.notes)) }
         prefs.edit().putString("trips", a.toString()).apply()
     }
+
     fun loadExpenses(): List<Expense> = runCatching {
         val a = JSONArray(prefs.getString("expenses", "[]"))
         (0 until a.length()).map { i -> a.getJSONObject(i).let { Expense(it.getLong("id"), it.getString("title"), it.getDouble("amount")) } }
     }.getOrDefault(emptyList())
+
     fun saveExpenses(items: List<Expense>) {
         val a = JSONArray()
         items.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("amount", it.amount)) }
         prefs.edit().putString("expenses", a.toString()).apply()
     }
+
     fun loadPacking(): List<PackingItem> = runCatching {
         val a = JSONArray(prefs.getString("packing", "[]"))
         (0 until a.length()).map { i -> a.getJSONObject(i).let { PackingItem(it.getLong("id"), it.getString("label"), it.getBoolean("packed")) } }
     }.getOrDefault(emptyList())
+
     fun savePacking(items: List<PackingItem>) {
         val a = JSONArray()
         items.forEach { a.put(JSONObject().put("id", it.id).put("label", it.label).put("packed", it.packed)) }
