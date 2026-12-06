@@ -109,10 +109,17 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                     if (expenses.isEmpty()) EmptyState(t("Расходов пока нет.", "No expenses recorded yet."))
                     expenses.forEach { expense ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(expense.title, Modifier.weight(1f))
-                                Text("₽ ${"%.2f".format(Locale.US, expense.amount)}")
-                                TextButton(onClick = { expenses.remove(expense); store.saveExpenses(expenses) }) { Text(t("Удалить", "Delete")) }
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(expense.title, Modifier.weight(1f))
+                                    Text("₽ ${"%.2f".format(Locale.US, expense.amount)}")
+                                }
+                                val linkedTrip = trips.firstOrNull { it.id == expense.tripId }
+                                if (linkedTrip != null) Text(t("Поездка: ${linkedTrip.name}", "Trip: ${linkedTrip.name}"), style = MaterialTheme.typography.bodySmall)
+                                Row {
+                                    TextButton(onClick = { editingExpense = expense; showExpenseDialog = true }) { Text(t("Изменить", "Edit")) }
+                                    TextButton(onClick = { expenses.remove(expense); store.saveExpenses(expenses) }) { Text(t("Удалить", "Delete")) }
+                                }
                             }
                         }
                     }
