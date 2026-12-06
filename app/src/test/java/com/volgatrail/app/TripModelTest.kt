@@ -21,6 +21,10 @@ class TripModelTest {
         assertTrue(TripDraft("Поездка", "Казань", "01-06-2027", "", "").validationError() != null)
     }
 
+    @Test fun impossibleCalendarDateIsRejected() {
+        assertTrue(TripDraft("Поездка", "Казань", "2027-02-30", "", "").validationError() != null)
+    }
+
     @Test fun endDateBeforeStartDateIsRejected() {
         assertTrue(TripDraft("Поездка", "Казань", "2027-06-10", "2027-06-05", "").validationError() != null)
     }
