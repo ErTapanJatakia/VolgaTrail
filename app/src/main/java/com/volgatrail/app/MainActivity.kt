@@ -83,7 +83,14 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                                 }
                                 Row {
                                     TextButton(onClick = { editingTrip = trip; showTripDialog = true }) { Text(t("Изменить", "Edit")) }
-                                    TextButton(onClick = { trips.remove(trip); store.saveTrips(trips) }) { Text(t("Удалить", "Delete")) }
+                                    TextButton(onClick = {
+                                        trips.remove(trip)
+                                        expenses.indices.forEach { index ->
+                                            if (expenses[index].tripId == trip.id) expenses[index] = expenses[index].copy(tripId = null)
+                                        }
+                                        store.saveTrips(trips)
+                                        store.saveExpenses(expenses)
+                                    }) { Text(t("Удалить", "Delete")) }
                                 }
                             }
                         }
