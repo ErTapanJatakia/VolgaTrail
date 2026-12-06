@@ -34,6 +34,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
     var showTripDialog by remember { mutableStateOf(false) }
     var editingTrip by remember { mutableStateOf<Trip?>(null) }
     var showExpenseDialog by remember { mutableStateOf(false) }
+    var editingExpense by remember { mutableStateOf<Expense?>(null) }
     var showPackingDialog by remember { mutableStateOf(false) }
     fun t(ru: String, en: String) = if (english) en else ru
 
@@ -103,7 +104,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                 Screen.EXPENSES -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(t("Расходы поездки", "Travel expenses"), style = MaterialTheme.typography.titleLarge)
-                        Button(onClick = { showExpenseDialog = true }) { Text(t("Добавить", "Add")) }
+                        Button(onClick = { editingExpense = null; showExpenseDialog = true }) { Text(t("Добавить", "Add")) }
                     }
                     if (expenses.isEmpty()) EmptyState(t("Расходов пока нет.", "No expenses recorded yet."))
                     expenses.forEach { expense ->
@@ -140,11 +141,17 @@ private fun VolgaTrailApp(store: LocalTripStore) {
             editingTrip = null
         }
     }
-    if (showExpenseDialog) ExpenseDialog(english, onDismiss = { showExpenseDialog = false }) { draft ->
+    if (showExpenseDialog) ExpenseDialog(english, trips.toList(), editingExpense, onDismiss = { showExpenseDialog = false; editingExpense = null }) { draft ->
         if (draft.validationError() == null) {
-            expenses.add(Expense(System.currentTimeMillis(), draft.title.trim(), draft.amount))
+            val existing = editingExpense
+            if (existing == null) expenses.add(Expense(System.currentTimeMillis(), draft.title.trim(), draft.amount, draft.tripId))
+            else {
+                val index = expenses.indexOfFirst { it.id == existing.id }
+                if (index >= 0) expenses[index] = existing.copy(title = draft.title.trim(), amount = draft.amount, tripId = draft.tripId)
+            }
             store.saveExpenses(expenses)
             showExpenseDialog = false
+            editingExpense = null
         }
     }
     if (showPackingDialog) PackingDialog(english, onDismiss = { showPackingDialog = false }) { label ->
@@ -195,20 +202,34 @@ private fun TripDialog(english: Boolean, initial: Trip?, onDismiss: () -> Unit, 
 }
 
 @Composable
-private fun ExpenseDialog(english: Boolean, onDismiss: () -> Unit, onSave: (ExpenseDraft) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
+private fun ExpenseDialog(english: Boolean, trips: List<Trip>, initial: Expense?, onDismiss: () -> Unit, onSave: (ExpenseDraft) -> Unit) {
+    var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
+    var amount by remember(initial?.id) { mutableStateOf(initial?.amount?.toString().orEmpty()) }
+    var selectedTripId by remember(initial?.id) { mutableStateOf(initial?.tripId) }
+    var tripMenuExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val tr: (String, String) -> String = { ru, en -> if (english) en else ru }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(tr("Новый расход", "New expense")) },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) tr("Новый расход", "New expense") else tr("Изменить расход", "Edit expense")) },
         text = { Column {
             OutlinedTextField(title, { title = it }, label = { Text(tr("Описание", "Description")) }, singleLine = true)
             OutlinedTextField(amount, { amount = it }, label = { Text(tr("Сумма в рублях", "Amount in RUB")) }, singleLine = true)
+            Box {
+                OutlinedButton(onClick = { tripMenuExpanded = true }) {
+                    val selected = trips.firstOrNull { it.id == selectedTripId }
+                    Text(selected?.name ?: tr("Без привязки к поездке", "No linked trip"))
+                }
+                DropdownMenu(expanded = tripMenuExpanded, onDismissRequest = { tripMenuExpanded = false }) {
+                    DropdownMenuItem(text = { Text(tr("Без привязки", "No trip")) }, onClick = { selectedTripId = null; tripMenuExpanded = false })
+                    trips.forEach { trip ->
+                        DropdownMenuItem(text = { Text(trip.name) }, onClick = { selectedTripId = trip.id; tripMenuExpanded = false })
+                    }
+                }
+            }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { TextButton(onClick = {
             val parsed = amount.replace(',', '.').toDoubleOrNull()
-            val draft = ExpenseDraft(title, parsed ?: 0.0)
+            val draft = ExpenseDraft(title, parsed ?: 0.0, selectedTripId)
             error = draft.validationError()
             if (error == null) onSave(draft)
         }) { Text(tr("Сохранить", "Save")) } },
