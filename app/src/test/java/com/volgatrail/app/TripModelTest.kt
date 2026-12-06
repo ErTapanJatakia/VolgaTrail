@@ -29,6 +29,19 @@ class TripModelTest {
         assertTrue(TripDraft("Поездка", "Казань", "2027-06-10", "2027-06-05", "").validationError() != null)
     }
 
+    @Test fun tripDraftRetainsStructuredItineraryStops() {
+        val stops = listOf("Казань", "Свияжск", "Иннополис")
+        val draft = TripDraft("Выходные", "Татарстан", "2027-06-01", "2027-06-03", "Поездка на выходные", stops)
+        assertEquals(stops, draft.itineraryStops)
+        assertEquals(null, draft.validationError())
+    }
+
+    @Test fun tripDraftSupportsNoStructuredStops() {
+        val draft = TripDraft("Выходные", "Татарстан", "", "", "Пока без плана")
+        assertTrue(draft.itineraryStops.isEmpty())
+        assertEquals(null, draft.validationError())
+    }
+
     @Test fun expenseCanBeAssociatedWithATrip() {
         val draft = ExpenseDraft("Train", 1250.0, 42L)
         assertEquals(42L, draft.tripId)
