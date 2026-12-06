@@ -181,13 +181,15 @@ private fun TripDialog(english: Boolean, initial: Trip?, onDismiss: () -> Unit, 
         } },
         confirmButton = { TextButton(onClick = {
             val draft = TripDraft(name, destination, start, end, notes)
-            error = draft.validationError()
-            if (error == null) onSave(draft) else if (english) error = when {
-                name.isBlank() || destination.isBlank() -> "Trip name and destination are required"
-                start.isNotBlank() && !start.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> "Use YYYY-MM-DD for the start date"
-                end.isNotBlank() && !end.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> "Use YYYY-MM-DD for the end date"
-                else -> "End date must not be before start date"
+            val validation = draft.validationError()
+            error = when {
+                validation == null -> null
+                name.isBlank() || destination.isBlank() -> if (english) "Trip name and destination are required" else "Укажите название поездки и место назначения"
+                start.isNotBlank() && validation.contains("start date", ignoreCase = true) -> if (english) "Enter a valid start date (YYYY-MM-DD)" else "Укажите корректную дату начала (ГГГГ-ММ-ДД)"
+                end.isNotBlank() && validation.contains("end date", ignoreCase = true) -> if (english) "Enter a valid end date (YYYY-MM-DD)" else "Укажите корректную дату окончания (ГГГГ-ММ-ДД)"
+                else -> if (english) "End date must not be before start date" else "Дата окончания не может быть раньше даты начала"
             }
+            if (error == null) onSave(draft)
         }) { Text(tr("Сохранить", "Save")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) } })
 }
