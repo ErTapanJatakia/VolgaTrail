@@ -18,7 +18,8 @@ VolgaTrail is being developed in this repository using the existing Roamora proj
 - Create and manage trips with destination, dates, route notes and destination notes
 - Maintain a reusable packing checklist with saved completion state
 - Record trip expenses in Russian rubles, link them to trips and view totals
-- Browse seven bundled bilingual destination guides with offline city and regional search\n- Persist trip, checklist and expense data locally on the device
+- Browse seven bundled bilingual destination guides with offline city and regional search
+- Persist trip, checklist and expense data locally on the device
 - Adaptive Compose layouts for phone and tablet form factors
 
 The initial offline guide catalogue covers Moscow, Saint Petersburg, Kazan, Nizhny Novgorod, Yekaterinburg, Sochi and Kaliningrad. Guide notes are evergreen planning prompts; schedules, prices and access rules must be checked separately. Itinerary sharing remains a future expansion item.
@@ -46,4 +47,4 @@ The original Roamora HTML/CSS/JavaScript prototype and its source README are int
 
 ## Publication preparation
 
-RuStore listing copy, final icon artwork, screenshots, support contact and release signing will be finalized closer to publication. Screenshots are intentionally deferred until that stage.
+RuStore listing copy, final icon artwork, support contact and release signing will be finalized closer to publication. Physical device acceptance and screenshot production are excluded from this 10-app sprint.
