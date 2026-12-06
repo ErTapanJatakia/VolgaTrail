@@ -5,12 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -293,9 +295,15 @@ private fun ExpenseDialog(english: Boolean, trips: List<Trip>, initial: Expense?
     var error by remember { mutableStateOf<String?>(null) }
     val tr: (String, String) -> String = { ru, en -> if (english) en else ru }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) tr("Новый расход", "New expense") else tr("Изменить расход", "Edit expense")) },
-        text = { Column {
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
             OutlinedTextField(title, { title = it }, label = { Text(tr("Описание", "Description")) }, singleLine = true)
-            OutlinedTextField(amount, { amount = it }, label = { Text(tr("Сумма в рублях", "Amount in RUB")) }, singleLine = true)
+            OutlinedTextField(
+                amount,
+                { amount = it },
+                label = { Text(tr("Сумма в рублях", "Amount in RUB")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
             Box {
                 OutlinedButton(onClick = { tripMenuExpanded = true }) {
                     val selected = trips.firstOrNull { it.id == selectedTripId }
