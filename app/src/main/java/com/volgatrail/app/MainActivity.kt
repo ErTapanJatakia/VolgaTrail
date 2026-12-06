@@ -75,6 +75,12 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                                 Text("📍 ${trip.destination}")
                                 if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank()) Text("${trip.startDate} — ${trip.endDate}")
                                 if (trip.notes.isNotBlank()) Text(trip.notes, style = MaterialTheme.typography.bodyMedium)
+                                if (trip.itineraryStops.isNotEmpty()) {
+                                    Text(t("Маршрут", "Itinerary"), style = MaterialTheme.typography.labelLarge)
+                                    trip.itineraryStops.forEachIndexed { index, stop ->
+                                        Text("${index + 1}. $stop", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                                 Row {
                                     TextButton(onClick = { editingTrip = trip; showTripDialog = true }) { Text(t("Изменить", "Edit")) }
                                     TextButton(onClick = { trips.remove(trip); store.saveTrips(trips) }) { Text(t("Удалить", "Delete")) }
@@ -138,10 +144,10 @@ private fun VolgaTrailApp(store: LocalTripStore) {
         if (draft.validationError() == null) {
             val existing = editingTrip
             if (existing == null) {
-                trips.add(Trip(System.currentTimeMillis(), draft.name.trim(), draft.destination.trim(), draft.startDate.trim(), draft.endDate.trim(), draft.notes.trim()))
+                trips.add(Trip(System.currentTimeMillis(), draft.name.trim(), draft.destination.trim(), draft.startDate.trim(), draft.endDate.trim(), draft.notes.trim(), draft.itineraryStops))
             } else {
                 val index = trips.indexOfFirst { it.id == existing.id }
-                if (index >= 0) trips[index] = existing.copy(name = draft.name.trim(), destination = draft.destination.trim(), startDate = draft.startDate.trim(), endDate = draft.endDate.trim(), notes = draft.notes.trim())
+                if (index >= 0) trips[index] = existing.copy(name = draft.name.trim(), destination = draft.destination.trim(), startDate = draft.startDate.trim(), endDate = draft.endDate.trim(), notes = draft.notes.trim(), itineraryStops = draft.itineraryStops)
             }
             store.saveTrips(trips)
             showTripDialog = false
@@ -182,6 +188,7 @@ private fun TripDialog(english: Boolean, initial: Trip?, onDismiss: () -> Unit, 
     var start by remember(initial?.id) { mutableStateOf(initial?.startDate.orEmpty()) }
     var end by remember(initial?.id) { mutableStateOf(initial?.endDate.orEmpty()) }
     var notes by remember(initial?.id) { mutableStateOf(initial?.notes.orEmpty()) }
+    var stopsText by remember(initial?.id) { mutableStateOf(initial?.itineraryStops?.joinToString("\n").orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     val tr: (String, String) -> String = { ru, en -> if (english) en else ru }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(if (initial == null) tr("Новая поездка", "New trip") else tr("Изменить поездку", "Edit trip")) },
@@ -190,11 +197,13 @@ private fun TripDialog(english: Boolean, initial: Trip?, onDismiss: () -> Unit, 
             OutlinedTextField(destination, { destination = it }, label = { Text(tr("Город или регион", "City or region")) }, singleLine = true)
             OutlinedTextField(start, { start = it }, label = { Text(tr("Начало (ГГГГ-ММ-ДД)", "Start date (YYYY-MM-DD)")) }, singleLine = true)
             OutlinedTextField(end, { end = it }, label = { Text(tr("Окончание (ГГГГ-ММ-ДД)", "End date (YYYY-MM-DD)")) }, singleLine = true)
-            OutlinedTextField(notes, { notes = it }, label = { Text(tr("Заметки и маршрут", "Notes and itinerary")) }, minLines = 2)
+            OutlinedTextField(notes, { notes = it }, label = { Text(tr("Заметки", "Notes")) }, minLines = 2)
+            OutlinedTextField(stopsText, { stopsText = it }, label = { Text(tr("Остановки маршрута — по одной на строку", "Itinerary stops — one per line")) }, minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
         confirmButton = { TextButton(onClick = {
-            val draft = TripDraft(name, destination, start, end, notes)
+            val stops = stopsText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            val draft = TripDraft(name, destination, start, end, notes, stops)
             val validation = draft.validationError()
             error = when {
                 validation == null -> null
