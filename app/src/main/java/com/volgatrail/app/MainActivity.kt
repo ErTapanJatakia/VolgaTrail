@@ -31,8 +31,8 @@ private fun VolgaTrailApp(store: LocalTripStore) {
     val trips = remember { mutableStateListOf<Trip>().apply { addAll(store.loadTrips()) } }
     val expenses = remember { mutableStateListOf<Expense>().apply { addAll(store.loadExpenses()) } }
     val packing = remember { mutableStateListOf<PackingItem>().apply {
-        val saved = store.loadPacking()
-        addAll(if (saved.isEmpty()) listOf("Документы / Documents", "Телефон и зарядное устройство / Phone charger", "Лекарства / Medication", "Одежда / Clothing", "Бутылка воды / Water bottle").mapIndexed { i, s -> PackingItem(i.toLong(), s, false) } else saved)
+        addAll(initialPackingItems(store.loadPacking(), store.hasSavedPackingList()))
+        if (!store.hasSavedPackingList()) store.savePacking(this)
     } }
     var showTripDialog by remember { mutableStateOf(false) }
     var editingTrip by remember { mutableStateOf<Trip?>(null) }
@@ -109,6 +109,17 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                 Screen.PACKING -> {
                     Text(t("Список вещей", "Packing checklist"), style = MaterialTheme.typography.titleLarge)
                     Text(t("Отмечайте вещи по мере сборов.", "Tick items as you pack."), style = MaterialTheme.typography.bodyMedium)
+                    val packedCount = packing.count { it.packed }
+                    Text(
+                        packedCount.toString() + if (english) " of " + packing.size + " packed" else " из " + packing.size + " собрано",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    if (packing.isNotEmpty()) {
+                        LinearProgressIndicator(
+                            progress = { packedCount.toFloat() / packing.size.toFloat() },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        )
+                    }
                     packing.forEachIndexed { index, item ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Row(Modifier.weight(1f)) {
