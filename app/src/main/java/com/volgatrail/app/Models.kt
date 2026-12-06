@@ -29,6 +29,13 @@ data class ExpenseDraft(val title: String, val amount: Double, val tripId: Long?
     fun validationError(): String? = if (title.isBlank() || !amount.isFinite() || amount <= 0.0) "Enter a description and a positive amount" else null
 }
 data class Expense(val id: Long, val title: String, val amount: Double, val tripId: Long? = null)
+
+fun expensesForTrip(expenses: List<Expense>, tripId: Long): List<Expense> = expenses.filter { it.tripId == tripId }
+
+fun totalExpenses(expenses: List<Expense>): Double = expenses.sumOf { it.amount }
+
+fun detachExpensesFromTrip(expenses: List<Expense>, tripId: Long): List<Expense> =
+    expenses.map { if (it.tripId == tripId) it.copy(tripId = null) else it }
 data class PackingItem(val id: Long, val label: String, val packed: Boolean)
 
 fun initialPackingItems(saved: List<PackingItem>, hasSavedList: Boolean): List<PackingItem> {
