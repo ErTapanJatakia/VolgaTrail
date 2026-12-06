@@ -70,6 +70,18 @@ class TripModelTest {
         assertTrue(ExpenseDraft("Обед", 0.0).validationError() != null)
     }
 
+    @Test fun negativeExpenseAmountIsRejected() {
+        assertTrue(ExpenseDraft("Обед", -1.0).validationError() != null)
+    }
+
+    @Test fun blankExpenseDescriptionIsRejected() {
+        assertTrue(ExpenseDraft("   ", 120.0).validationError() != null)
+    }
+
+    @Test fun positiveFractionalExpenseAmountIsAccepted() {
+        assertEquals(null, ExpenseDraft("Проезд", 125.50).validationError())
+    }
+
     @Test fun firstLaunchGetsDefaultPackingChecklist() {
         val items = initialPackingItems(emptyList(), hasSavedList = false)
         assertEquals(5, items.size)
