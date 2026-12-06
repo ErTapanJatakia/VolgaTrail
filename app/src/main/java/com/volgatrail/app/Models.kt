@@ -28,7 +28,7 @@ data class Trip(val id: Long, val name: String, val destination: String, val sta
 data class ExpenseDraft(val title: String, val amount: Double) {
     fun validationError(): String? = if (title.isBlank() || !amount.isFinite() || amount <= 0.0) "Enter a description and a positive amount" else null
 }
-data class Expense(val id: Long, val title: String, val amount: Double)
+data class Expense(val id: Long, val title: String, val amount: Double, val tripId: Long? = null)
 data class PackingItem(val id: Long, val label: String, val packed: Boolean)
 
 class LocalTripStore(context: Context) {
@@ -50,12 +50,12 @@ class LocalTripStore(context: Context) {
 
     fun loadExpenses(): List<Expense> = runCatching {
         val a = JSONArray(prefs.getString("expenses", "[]"))
-        (0 until a.length()).map { i -> a.getJSONObject(i).let { Expense(it.getLong("id"), it.getString("title"), it.getDouble("amount")) } }
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { Expense(it.getLong("id"), it.getString("title"), it.getDouble("amount"), if (it.has("tripId") && !it.isNull("tripId")) it.getLong("tripId") else null) } }
     }.getOrDefault(emptyList())
 
     fun saveExpenses(items: List<Expense>) {
         val a = JSONArray()
-        items.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("amount", it.amount)) }
+        items.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("amount", it.amount).put("tripId", it.tripId ?: JSONObject.NULL)) }
         prefs.edit().putString("expenses", a.toString()).apply()
     }
 
