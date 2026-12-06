@@ -89,4 +89,32 @@ class TripModelTest {
         assertTrue(ExpenseDraft("Обед", Double.NaN).validationError() != null)
         assertTrue(ExpenseDraft("Обед", Double.POSITIVE_INFINITY).validationError() != null)
     }
+    @Test fun tripExpenseFilteringReturnsOnlyMatchingRecords() {
+        val expenses = listOf(
+            Expense(1L, "Train", 1200.0, 7L),
+            Expense(2L, "Coffee", 150.0),
+            Expense(3L, "Hotel", 3400.0, 8L)
+        )
+        assertEquals(listOf(expenses[0]), expensesForTrip(expenses, 7L))
+    }
+
+    @Test fun totalExpensesAddsAllRecords() {
+        assertEquals(4650.0, totalExpenses(listOf(
+            Expense(1L, "Train", 1200.0),
+            Expense(2L, "Hotel", 3450.0)
+        )), 0.001)
+    }
+
+    @Test fun deletingTripUnlinksButPreservesItsExpenses() {
+        val expenses = listOf(
+            Expense(1L, "Train", 1200.0, 7L),
+            Expense(2L, "Coffee", 150.0),
+            Expense(3L, "Hotel", 3400.0, 8L)
+        )
+        val updated = detachExpensesFromTrip(expenses, 7L)
+        assertEquals(3, updated.size)
+        assertEquals(null, updated[0].tripId)
+        assertEquals(8L, updated[2].tripId)
+        assertEquals(1200.0, updated[0].amount, 0.001)
+    }
 }
