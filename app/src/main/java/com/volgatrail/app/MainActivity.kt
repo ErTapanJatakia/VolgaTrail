@@ -1,0 +1,178 @@
+package com.volgatrail.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { MaterialTheme(colorScheme = darkColorScheme()) { VolgaTrailApp(LocalTripStore(this)) } }
+    }
+}
+
+private enum class Screen { TRIPS, PACKING, EXPENSES }
+
+@Composable
+private fun VolgaTrailApp(store: LocalTripStore) {
+    var english by remember { mutableStateOf(false) }
+    var screen by remember { mutableStateOf(Screen.TRIPS) }
+    val trips = remember { mutableStateListOf<Trip>().apply { addAll(store.loadTrips()) } }
+    val expenses = remember { mutableStateListOf<Expense>().apply { addAll(store.loadExpenses()) } }
+    val packing = remember { mutableStateListOf<PackingItem>().apply {
+        val saved = store.loadPacking()
+        addAll(if (saved.isEmpty()) listOf("Документы / Documents", "Телефон и зарядное устройство / Phone charger", "Лекарства / Medication", "Одежда / Clothing", "Бутылка воды / Water bottle").mapIndexed { i, s -> PackingItem(i.toLong(), s, false) } else saved)
+    } }
+    var showTripDialog by remember { mutableStateOf(false) }
+    var showExpenseDialog by remember { mutableStateOf(false) }
+    fun t(ru: String, en: String) = if (english) en else ru
+
+    Scaffold(
+        topBar = {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("VolgaTrail", style = MaterialTheme.typography.headlineMedium)
+                    TextButton(onClick = { english = !english }) { Text(if (english) "Русский" else "English") }
+                }
+                Text(t("Путешествия по России — ваши планы всегда под рукой", "Explore Russia. Keep every plan close."), style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(selected = screen == Screen.TRIPS, onClick = { screen = Screen.TRIPS }, icon = { Text("✈") }, label = { Text(t("Поездки", "Trips")) })
+                NavigationBarItem(selected = screen == Screen.PACKING, onClick = { screen = Screen.PACKING }, icon = { Text("✓") }, label = { Text(t("Список", "Packing")) })
+                NavigationBarItem(selected = screen == Screen.EXPENSES, onClick = { screen = Screen.EXPENSES }, icon = { Text("₽") }, label = { Text(t("Расходы", "Expenses")) })
+            }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+            Spacer(Modifier.height(12.dp))
+            when (screen) {
+                Screen.TRIPS -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(t("Мои поездки", "My trips"), style = MaterialTheme.typography.titleLarge)
+                        Button(onClick = { showTripDialog = true }) { Text(t("Добавить", "Add trip")) }
+                    }
+                    if (trips.isEmpty()) EmptyState(t("Пока нет поездок. Создайте первую!", "No trips yet. Plan your first journey!"))
+                    trips.forEach { trip ->
+                        Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(trip.name, style = MaterialTheme.typography.titleMedium)
+                                Text("📍 ${trip.destination}")
+                                if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank()) Text("${trip.startDate} — ${trip.endDate}")
+                                if (trip.notes.isNotBlank()) Text(trip.notes, style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { trips.remove(trip); store.saveTrips(trips) }) { Text(t("Удалить", "Delete")) }
+                            }
+                        }
+                    }
+                    Text(t("Подсказка: добавляйте города, даты и заметки к маршруту.", "Tip: add destinations, dates and itinerary notes to each trip."), style = MaterialTheme.typography.bodySmall)
+                }
+                Screen.PACKING -> {
+                    Text(t("Список вещей", "Packing checklist"), style = MaterialTheme.typography.titleLarge)
+                    Text(t("Отмечайте вещи по мере сборов.", "Tick items as you pack."), style = MaterialTheme.typography.bodyMedium)
+                    packing.forEachIndexed { index, item ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                            Checkbox(checked = item.packed, onCheckedChange = { checked ->
+                                packing[index] = item.copy(packed = checked); store.savePacking(packing)
+                            })
+                            Text(item.label, Modifier.padding(top = 12.dp))
+                        }
+                    }
+                    TextButton(onClick = {
+                        packing.add(PackingItem(System.currentTimeMillis(), if (english) "Additional item" else "Дополнительная вещь", false))
+                        store.savePacking(packing)
+                    }) { Text(t("+ Добавить пункт", "+ Add item")) }
+                }
+                Screen.EXPENSES -> {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(t("Расходы поездки", "Travel expenses"), style = MaterialTheme.typography.titleLarge)
+                        Button(onClick = { showExpenseDialog = true }) { Text(t("Добавить", "Add")) }
+                    }
+                    if (expenses.isEmpty()) EmptyState(t("Расходов пока нет.", "No expenses recorded yet."))
+                    expenses.forEach { expense ->
+                        Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(expense.title)
+                                Text("₽ ${"%.2f".format(Locale.US, expense.amount)}")
+                            }
+                        }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                    Text(t("Итого", "Total"), style = MaterialTheme.typography.titleMedium)
+                    Text("₽ ${"%.2f".format(Locale.US, expenses.sumOf { it.amount })}", style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+            Text(t("Все данные хранятся только на этом устройстве.", "All data is stored locally on this device."), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+
+    if (showTripDialog) TripDialog(english, onDismiss = { showTripDialog = false }) { draft ->
+        if (draft.validationError() == null) {
+            trips.add(Trip(System.currentTimeMillis(), draft.name.trim(), draft.destination.trim(), draft.startDate.trim(), draft.endDate.trim(), draft.notes.trim()))
+            store.saveTrips(trips); showTripDialog = false
+        }
+    }
+    if (showExpenseDialog) ExpenseDialog(english, onDismiss = { showExpenseDialog = false }) { draft ->
+        if (draft.validationError() == null) {
+            expenses.add(Expense(System.currentTimeMillis(), draft.title.trim(), draft.amount))
+            store.saveExpenses(expenses); showExpenseDialog = false
+        }
+    }
+}
+
+@Composable
+private fun EmptyState(message: String) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 12.dp)) { Text(message, Modifier.padding(18.dp)) }
+}
+
+@Composable
+private fun TripDialog(english: Boolean, onDismiss: () -> Unit, onSave: (TripDraft) -> Unit) {
+    var name by remember { mutableStateOf("") }; var destination by remember { mutableStateOf("") }
+    var start by remember { mutableStateOf("") }; var end by remember { mutableStateOf("") }; var notes by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val tr: (String, String) -> String = { ru, en -> if (english) en else ru }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(tr("Новая поездка", "New trip")) },
+        text = { Column {
+            OutlinedTextField(name, { name = it }, label = { Text(tr("Название", "Trip name")) }, singleLine = true)
+            OutlinedTextField(destination, { destination = it }, label = { Text(tr("Город или регион", "City or region")) }, singleLine = true)
+            OutlinedTextField(start, { start = it }, label = { Text(tr("Начало (ГГГГ-ММ-ДД)", "Start date (YYYY-MM-DD)")) }, singleLine = true)
+            OutlinedTextField(end, { end = it }, label = { Text(tr("Окончание", "End date")) }, singleLine = true)
+            OutlinedTextField(notes, { notes = it }, label = { Text(tr("Заметки и маршрут", "Notes and itinerary")) }, minLines = 2)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        } },
+        confirmButton = { TextButton(onClick = {
+            val d = TripDraft(name, destination, start, end, notes); error = d.validationError()
+            if (error == null) onSave(d)
+        }) { Text(tr("Сохранить", "Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) } })
+}
+
+@Composable
+private fun ExpenseDialog(english: Boolean, onDismiss: () -> Unit, onSave: (ExpenseDraft) -> Unit) {
+    var title by remember { mutableStateOf("") }; var amount by remember { mutableStateOf("") }; var error by remember { mutableStateOf<String?>(null) }
+    val tr: (String, String) -> String = { ru, en -> if (english) en else ru }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(tr("Новый расход", "New expense")) },
+        text = { Column {
+            OutlinedTextField(title, { title = it }, label = { Text(tr("Описание", "Description")) }, singleLine = true)
+            OutlinedTextField(amount, { amount = it }, label = { Text(tr("Сумма в рублях", "Amount in RUB")) }, singleLine = true)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        } },
+        confirmButton = { TextButton(onClick = {
+            val parsed = amount.replace(',', '.').toDoubleOrNull()
+            val d = ExpenseDraft(title, parsed ?: 0.0); error = d.validationError()
+            if (error == null) onSave(d)
+        }) { Text(tr("Сохранить", "Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена", "Cancel")) } })
+}
