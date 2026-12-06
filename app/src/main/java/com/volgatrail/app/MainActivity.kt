@@ -73,6 +73,10 @@ private fun VolgaTrailApp(store: LocalTripStore) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(trip.name, style = MaterialTheme.typography.titleMedium)
                                 Text("📍 ${trip.destination}")
+                                val tripExpenses = expenses.filter { it.tripId == trip.id }
+                                if (tripExpenses.isNotEmpty()) {
+                                    Text(t("Расходы: ", "Expenses: ") + "₽ ${"%.2f".format(Locale.US, tripExpenses.sumOf { it.amount })}", style = MaterialTheme.typography.bodySmall)
+                                }
                                 if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank()) Text("${trip.startDate} — ${trip.endDate}")
                                 if (trip.notes.isNotBlank()) Text(trip.notes, style = MaterialTheme.typography.bodyMedium)
                                 if (trip.itineraryStops.isNotEmpty()) {
