@@ -117,4 +117,29 @@ class TripModelTest {
         assertEquals(8L, updated[2].tripId)
         assertEquals(1200.0, updated[0].amount, 0.001)
     }
+    @Test fun emptyExpenseCollectionHasZeroTotal() {
+        assertEquals(0.0, totalExpenses(emptyList()), 0.001)
+    }
+
+    @Test fun expenseFilteringDoesNotChangeOriginalCollection() {
+        val expenses = listOf(
+            Expense(1L, "Train", 1200.0, 7L),
+            Expense(2L, "Coffee", 150.0)
+        )
+        val before = expenses.toList()
+        expensesForTrip(expenses, 7L)
+        assertEquals(before, expenses)
+    }
+
+    @Test fun unlinkingOneTripLeavesOtherTripAssociationsIntact() {
+        val expenses = listOf(
+            Expense(1L, "Train", 1200.0, 7L),
+            Expense(2L, "Hotel", 3400.0, 8L),
+            Expense(3L, "Coffee", 150.0)
+        )
+        val updated = detachExpensesFromTrip(expenses, 7L)
+        assertEquals(null, updated[0].tripId)
+        assertEquals(8L, updated[1].tripId)
+        assertEquals(null, updated[2].tripId)
+    }
 }
