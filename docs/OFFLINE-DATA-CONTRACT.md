@@ -52,7 +52,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 
 ## Migration
 
-The first database creation migrates the existing `volgatrail_local` SharedPreferences values for trips, expenses, packing and language preference. Migration is fail-closed: malformed source JSON or relational/constraint failures abort SQLite creation, and the original preferences remain available for repair and retry. A migration-complete marker is committed in the same SQLite transaction as the imported rows. Only after SQLiteOpenHelper reports a successfully opened database are the migrated legacy preference keys retired; if that preference cleanup cannot be committed, the source remains available and cleanup can be retried on a later open. Existing SQLite schema version 1 installations receive the additional travel tables through the version 2 migration; existing records are retained.
+The first database creation migrates the existing `volgatrail_local` SharedPreferences values for trips, expenses, packing and language preference. Migration is fail-closed: malformed source JSON or relational/constraint failures abort SQLite creation, and the original preferences remain available for repair and retry. A migration-complete marker is committed in the same SQLite transaction as the imported rows. Only after SQLiteOpenHelper reports a successfully opened database are the migrated legacy preference keys retired; if that preference cleanup cannot be committed, the source remains available and cleanup can be retried on a later open. Existing SQLite schema version 1 installations receive the additional travel tables through the version 3 migration; existing records are retained. Existing version 2 installations receive the accommodation and emergency-contact indexes through the version 3 migration.
 
 ## Protected backup engineering
 
@@ -66,7 +66,7 @@ The backend is considered ready for the UI integration phase only after the foll
 - [ ] CI unit-test suite passes, including migration, validation, rollback, plaintext portability and encrypted portability tests.
 - [ ] Debug APK assembles and is retained as a CI artifact for inspection.
 - [ ] Offline-boundary verification passes against both the source and merged Android manifests.
-- [ ] SQLite integrity and foreign-key checks pass after a representative full-category restore.
+- [ ] `verifyDatabaseIntegrity()` reports `integrity_check = ok` and no foreign-key violations after a representative full-category restore.
 - [ ] Version 1-to-3 and version 2-to-3 database migrations, plus version 1 backup compatibility, remain covered by regression tests.
 - [ ] Plaintext and password-protected exports preserve every supported record category and local preferences.
 - [ ] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads leave existing local data unchanged.
