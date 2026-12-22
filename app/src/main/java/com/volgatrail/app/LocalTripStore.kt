@@ -187,7 +187,8 @@ class LocalTripStore(context: Context) {
         require(items.all { it.title.isNotBlank() && it.amount.isFinite() && it.amount > 0.0 }) {
             "Expenses must have a description and a positive finite amount"
         }
-        require(items.all { it.tripId == null || loadTrips().any { trip -> trip.id == it.tripId } }) {
+        val existingTripIds = loadTrips().map { it.id }.toSet()
+        require(items.all { it.tripId == null || it.tripId in existingTripIds }) {
             "Expenses must reference an existing trip"
         }
         val db = helper.writableDatabase
@@ -416,17 +417,25 @@ class LocalTripStore(context: Context) {
         requireTripIds(listOf(budget.tripId))
         require(budget.validationError() == null) { budget.validationError() ?: "Invalid budget" }
         val db = helper.writableDatabase
-        val existingTripForId = db.rawQuery(
-            "SELECT trip_id FROM trip_budgets WHERE id = ?",
-            arrayOf(budget.id.toString())
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
-        require(existingTripForId == null || existingTripForId == budget.tripId) {
-            "Budget ID is already assigned to another trip"
+        // Keep the ownership check and REPLACE in one write transaction. Otherwise
+        // another writer could change the ID owner between the check and insert.
+        db.beginTransaction()
+        try {
+            val existingTripForId = db.rawQuery(
+                "SELECT trip_id FROM trip_budgets WHERE id = ?",
+                arrayOf(budget.id.toString())
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+            require(existingTripForId == null || existingTripForId == budget.tripId) {
+                "Budget ID is already assigned to another trip"
+            }
+            db.insertWithOnConflict("trip_budgets", null, ContentValues().apply {
+                put("id", budget.id); put("trip_id", budget.tripId); put("currency_code", budget.currencyCode)
+                put("planned_amount", budget.plannedAmount)
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
-        db.insertWithOnConflict("trip_budgets", null, ContentValues().apply {
-            put("id", budget.id); put("trip_id", budget.tripId); put("currency_code", budget.currencyCode)
-            put("planned_amount", budget.plannedAmount)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     fun deleteTripBudget(tripId: Long) {
