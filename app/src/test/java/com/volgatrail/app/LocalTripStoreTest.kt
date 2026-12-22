@@ -165,4 +165,22 @@ class LocalTripStoreTest {
         assertEquals(null, TripBudget(1L, 1L, "RUB", 100.0).validationError())
     }
 
+    @Test
+    fun persistenceBoundaryRejectsInvalidTripsAndOrphanExpenses() {
+        try {
+            store.saveTrips(listOf(Trip(0L, "Invalid", "Kazan", "", "", "")))
+            throw AssertionError("Non-positive trip ID should be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+        try {
+            store.saveExpenses(listOf(Expense(1L, "Orphan", 100.0, 404L)))
+            throw AssertionError("Unknown trip reference should be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+        assertTrue(store.loadTrips().isEmpty())
+        assertTrue(store.loadExpenses().isEmpty())
+    }
+
 }
