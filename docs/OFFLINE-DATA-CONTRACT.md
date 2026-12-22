@@ -22,7 +22,9 @@ Travel-document records are metadata only. Do not store passport numbers, identi
 - Current schema version: `2`
 - Character encoding: UTF-8 JSON
 - New exports include a SHA-256 checksum over the payload; import verifies it when present. Older backups without a checksum remain importable.
-- Import size limit: 10 MiB
+- Import size limit: 10 MiB for both plaintext and encrypted streams.
+- Plaintext stream import uses strict UTF-8 decoding; malformed or unmappable byte sequences are rejected before JSON parsing or database replacement.
+- Plaintext stream export/import overloads are available to document adapters; the Android document-URI methods delegate to the same bounded stream implementation.
 - Schema version 1 backups remain importable; records introduced in version 2 are treated as empty when absent.
 - Import validates the complete dataset before it opens the replacement transaction.
 - Replacement is atomic at the SQLite transaction level. A failed write rolls back rather than leaving a partially imported dataset.
