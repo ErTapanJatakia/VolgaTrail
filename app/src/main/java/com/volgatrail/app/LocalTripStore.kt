@@ -298,7 +298,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
 
     fun loadTravelSegments(tripId: Long): List<TravelSegment> =
         helper.readableDatabase.rawQuery(
-            "SELECT id, trip_id, type, provider, origin, destination, departure_at, arrival_at, booking_reference, notes, position FROM travel_segments WHERE trip_id = ? ORDER BY position",
+            "SELECT id, trip_id, type, provider, origin, destination, departure_at, arrival_at, booking_reference, notes, position FROM travel_segments WHERE trip_id = ? ORDER BY position, id",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(TravelSegment(
