@@ -44,6 +44,16 @@ private class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
 
 private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
 
+private fun decodeBackupUtf8(bytes: ByteArray): String = try {
+    StandardCharsets.UTF_8.newDecoder()
+        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+        .decode(java.nio.ByteBuffer.wrap(bytes))
+        .toString()
+} catch (error: java.nio.charset.CharacterCodingException) {
+    throw IllegalArgumentException("Backup file is not valid UTF-8", error)
+}
+
 private fun readBackupUtf8(input: java.io.InputStream): String {
     val output = WipingByteArrayOutputStream()
     val buffer = ByteArray(8192)
@@ -58,15 +68,7 @@ private fun readBackupUtf8(input: java.io.InputStream): String {
         }
         val bytes = output.takeBytesAndWipe()
         return try {
-            try {
-                StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-                    .decode(java.nio.ByteBuffer.wrap(bytes))
-                    .toString()
-            } catch (error: java.nio.charset.CharacterCodingException) {
-                throw IllegalArgumentException("Backup file is not valid UTF-8", error)
-            }
+            decodeBackupUtf8(bytes)
         } finally {
             bytes.fill(0)
         }
@@ -434,12 +436,17 @@ class LocalTripStore(context: Context) {
     /** Writes a complete, portable snapshot to a user-selected document URI. */
     @Throws(IOException::class)
     private fun buildBackupJson(): JSONObject {
+        val db = helper.readableDatabase
+        db.beginTransactionNonExclusive()
+        try {
         val root = JSONObject()
             .put("format", "volgatrail-backup")
             .put("schemaVersion", BACKUP_SCHEMA_VERSION)
             .put("exportId", UUID.randomUUID().toString())
             .put("exportedAtEpochMillis", System.currentTimeMillis())
-            .put("preferences", JSONObject().put("english", loadEnglish()))
+            .put("preferences", JSONObject()
+                .put("english", loadEnglish())
+                .put("packingInitialized", hasSavedPackingList()))
             .put("trips", JSONArray().apply {
                 loadTrips().forEach { trip ->
                     put(
@@ -513,8 +520,11 @@ class LocalTripStore(context: Context) {
             })
 
         root.put("payloadSha256", backupPayloadSha256(root.toString()))
-
+        db.setTransactionSuccessful()
         return root
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun buildBackupBytes(): ByteArray =
@@ -607,7 +617,7 @@ class LocalTripStore(context: Context) {
             BackupEncryption.decryptStream(input, plaintext, password)
             val bytes = plaintext.takeBytesAndWipe()
             try {
-                importBackupTextForTest(String(bytes, StandardCharsets.UTF_8))
+                importBackupTextForTest(decodeBackupUtf8(bytes))
             } finally {
                 bytes.fill(0)
             }
@@ -738,8 +748,11 @@ class LocalTripStore(context: Context) {
             "Backup contains invalid travel planning data"
         }
 
-        val english = root.optJSONObject("preferences")?.optBoolean("english", false) ?: false
-        replaceAll(trips, expenses, packing, itinerary, segments, stays, documents, contacts, budgets, english)
+        val preferences = root.optJSONObject("preferences")
+        val english = preferences?.optBoolean("english", false) ?: false
+        // Older backups did not record this UI state; preserve historical restore behaviour.
+        val packingInitialized = preferences?.optBoolean("packingInitialized", true) ?: true
+        replaceAll(trips, expenses, packing, itinerary, segments, stays, documents, contacts, budgets, english, packingInitialized)
         return BackupImportResult(
             tripsImported = trips.size,
             expensesImported = expenses.size,
@@ -763,7 +776,8 @@ class LocalTripStore(context: Context) {
         documents: List<TravelDocument>,
         contacts: List<EmergencyContact>,
         budgets: List<TripBudget>,
-        english: Boolean
+        english: Boolean,
+        packingInitialized: Boolean
     ) {
         val db = helper.writableDatabase
         db.beginTransaction()
@@ -835,7 +849,7 @@ class LocalTripStore(context: Context) {
                 put("id", item.id); put("trip_id", item.tripId); put("currency_code", item.currencyCode)
                 put("planned_amount", item.plannedAmount)
             }) }
-            listOf("english" to english.toString(), "packing_initialized" to "true").forEach { (key, value) ->
+            listOf("english" to english.toString(), "packing_initialized" to packingInitialized.toString()).forEach { (key, value) ->
                 db.insertWithOnConflict(
                     "app_preferences", null,
                     ContentValues().apply { put("key", key); put("value", value) },
