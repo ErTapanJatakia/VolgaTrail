@@ -2,7 +2,7 @@
 
 ## Storage and network boundary
 
-- Application records are stored in the app-private SQLite database `volgatrail.db`.
+- Application records are stored in the app-private SQLite database `volgatrail.db`. SQLite `secure_delete` is enabled as defence-in-depth for deleted cell content; it is not encryption or a guarantee of forensic sanitisation.
 - The app does not need an account, network connection, remote API, or synchronisation service.
 - Backup and restore are explicit user actions against a document URI selected through Android's Storage Access Framework.
 - Android automatic backup is disabled. A backup exists only where the user deliberately saves it.
@@ -24,6 +24,7 @@ Travel-document records are metadata only. Do not store passport numbers, identi
 - Schema version 1 backups remain importable; records introduced in version 2 are treated as empty when absent.
 - Import validates the complete dataset before it opens the replacement transaction.
 - Replacement is atomic at the SQLite transaction level. A failed write rolls back rather than leaving a partially imported dataset.
+- Restore reports imported counts for each record category.
 
 The backup contains preferences, trips and their ordered stops, expenses, packing checklist, itinerary events, travel segments, accommodation records, travel-document metadata, emergency contacts and budgets.
 
