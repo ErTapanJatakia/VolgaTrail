@@ -51,7 +51,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 
 ## Migration
 
-The first database creation migrates the existing `volgatrail_local` SharedPreferences values for trips, expenses, packing and language preference. Existing SQLite schema version 1 installations receive the additional travel tables through the version 2 migration; existing records are retained.
+The first database creation migrates the existing `volgatrail_local` SharedPreferences values for trips, expenses, packing and language preference. Migration is fail-closed: malformed source JSON or relational/constraint failures abort SQLite creation, and the original preferences remain available for repair and retry. A migration-complete marker is committed in the same SQLite transaction as the imported rows. Only after SQLiteOpenHelper reports a successfully opened database are the migrated legacy preference keys retired; if that preference cleanup cannot be committed, the source remains available and cleanup can be retried on a later open. Existing SQLite schema version 1 installations receive the additional travel tables through the version 2 migration; existing records are retained.
 
 ## Protected backup engineering
 
