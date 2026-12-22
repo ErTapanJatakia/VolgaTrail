@@ -388,6 +388,42 @@ class BackupValidationTest {
     }
 
     @Test
+    fun integrityDiagnosticApiReportsHealthyRestoredDatabase() {
+        store.saveTrips(listOf(Trip(2L, "Integrity target", "Kazan", "", "", "")))
+        store.saveItinerary(2L, listOf(ItineraryEvent(3L, 2L, "Museum", "2027-05-02")))
+
+        val report = store.verifyDatabaseIntegrity()
+
+        assertTrue("SQLite integrity messages: ${report.integrityMessages}", report.integrityMessages == listOf("ok"))
+        assertTrue("Foreign-key violations: ${report.foreignKeyViolations}", report.foreignKeyViolations.isEmpty())
+        assertTrue(report.isHealthy)
+    }
+
+    @Test
+    fun integrityDiagnosticApiDetectsForeignKeyViolations() {
+        // Initialise the helper/schema first, then deliberately bypass FK enforcement
+        // on a separate connection to model a damaged or externally modified database.
+        store.loadTrips()
+        val raw = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            raw.execSQL("PRAGMA foreign_keys = OFF")
+            raw.execSQL(
+                """INSERT INTO itinerary_events (id, trip_id, title, date)
+                   VALUES (991, 999999, 'Orphaned event', '2027-05-02')""".trimIndent()
+            )
+        } finally {
+            raw.close()
+        }
+
+        val report = store.verifyDatabaseIntegrity()
+
+        assertTrue("Structural SQLite check should remain clean", report.integrityMessages == listOf("ok"))
+        assertTrue("Diagnostic must identify the orphaned itinerary row: ${report.foreignKeyViolations}",
+            report.foreignKeyViolations.any { it.contains("itinerary_events") && it.contains("999999") })
+        assertFalse(report.isHealthy)
+    }
+
+    @Test
     fun restoredDatabasePassesSqliteIntegrityAndForeignKeyChecks() {
         val payload = backup(
             expenses = """[{"id":3,"title":"Train","amount":1200.0,"tripId":2}]""",
