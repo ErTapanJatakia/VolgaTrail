@@ -70,6 +70,8 @@ The backend is considered ready for the UI integration phase only after the foll
 - [ ] Version 1-to-3 and version 2-to-3 database migrations, plus version 1 backup compatibility, remain covered by regression tests.
 - [ ] Plaintext and password-protected exports preserve every supported record category and local preferences.
 - [ ] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads leave existing local data unchanged.
+- [ ] Present-but-malformed optional backup collections, nested itinerary-stop arrays and preferences are rejected rather than silently imported as empty/default values.
+- [ ] CI concurrency preserves an active verification run when a newer commit is pushed; only superseded pending runs may be replaced.
 - [ ] No UI integration, merge, signing, store upload or publication is implied by backend acceptance; those are separate project gates.
 
 The UI handoff must expose plaintext and password-protected export as distinct choices, explain that plaintext exports contain personal travel data, and never claim that the live database is application-level encrypted.
