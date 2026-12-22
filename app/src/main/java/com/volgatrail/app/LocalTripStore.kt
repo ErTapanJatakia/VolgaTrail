@@ -29,6 +29,43 @@ data class BackupImportResult(
     val budgetsImported: Int = 0
 )
 
+private class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
+    fun takeBytesAndWipe(): ByteArray {
+        val copy = toByteArray()
+        wipe()
+        return copy
+    }
+
+    fun wipe() {
+        buf.fill(0)
+        reset()
+    }
+}
+
+private fun readBackupUtf8(input: java.io.InputStream): String {
+    val output = WipingByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    try {
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() <= MAX_BACKUP_BYTES - count) {
+                "Backup file exceeds the 10 MB safety limit"
+            }
+            output.write(buffer, 0, count)
+        }
+        val bytes = output.takeBytesAndWipe()
+        return try {
+            String(bytes, StandardCharsets.UTF_8)
+        } finally {
+            bytes.fill(0)
+        }
+    } finally {
+        buffer.fill(0)
+        output.wipe()
+    }
+}
+
 class LocalTripStore(context: Context) {
     private val appContext = context.applicationContext
     private val helper = VolgaTrailDatabase(appContext)
@@ -508,19 +545,7 @@ class LocalTripStore(context: Context) {
     fun importFrom(uri: Uri): BackupImportResult {
         val input = appContext.contentResolver.openInputStream(uri)
             ?: throw IOException("Unable to open the selected backup file")
-        val jsonText = input.use { stream ->
-            val output = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
-            var total = 0
-            while (true) {
-                val count = stream.read(buffer)
-                if (count < 0) break
-                total += count
-                require(total <= MAX_BACKUP_BYTES) { "Backup file exceeds the 10 MB safety limit" }
-                output.write(buffer, 0, count)
-            }
-            String(output.toByteArray(), StandardCharsets.UTF_8)
-        }
+        val jsonText = input.use { stream -> readBackupUtf8(stream) }
         return importBackupTextForTest(jsonText)
     }
 
@@ -534,13 +559,18 @@ class LocalTripStore(context: Context) {
 
     /** Stream overload authenticates the full envelope before parsing or changing local data. */
     fun importEncryptedFrom(input: java.io.InputStream, password: CharArray): BackupImportResult {
-        val plaintext = java.io.ByteArrayOutputStream()
-        BackupEncryption.decryptStream(input, plaintext, password)
-        val bytes = plaintext.toByteArray()
+        val plaintext = WipingByteArrayOutputStream()
         return try {
-            importBackupTextForTest(String(bytes, StandardCharsets.UTF_8))
+            BackupEncryption.decryptStream(input, plaintext, password)
+            val bytes = plaintext.takeBytesAndWipe()
+            try {
+                importBackupTextForTest(String(bytes, StandardCharsets.UTF_8))
+            } finally {
+                bytes.fill(0)
+            }
         } finally {
-            bytes.fill(0)
+            // Also clear the backing buffer if decryption or parsing fails.
+            plaintext.wipe()
         }
     }
 
