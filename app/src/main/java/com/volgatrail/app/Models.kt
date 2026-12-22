@@ -47,7 +47,7 @@ fun initialPackingItems(saved: List<PackingItem>, hasSavedList: Boolean): List<P
         "Лекарства / Medication",
         "Одежда / Clothing",
         "Бутылка воды / Water bottle"
-    ).mapIndexed { index, label -> PackingItem(index.toLong(), label, false) }
+    ).mapIndexed { index, label -> PackingItem(index.toLong() + 1L, label, false) }
 }
 
 /** Structured, offline itinerary entry. Dates use ISO-8601 local calendar dates. */
