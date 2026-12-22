@@ -47,7 +47,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 - Trip references must resolve to a trip in the same imported dataset.
 - Record IDs must be positive and unique within their record type.
 - List queries use stable ID tie-breakers where user-visible ordering fields can be equal; transport segments are ordered by position and then ID, so repeated loads do not depend on SQLite's incidental row order.
-- Currency codes use three uppercase letters.
+- Currency codes must be recognised by the runtime ISO 4217 currency catalogue, in addition to matching the three-letter uppercase syntax; unknown codes such as `ZZZ` are rejected at both domain and SQLite persistence boundaries.
 
 ## Migration
 
