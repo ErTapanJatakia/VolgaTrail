@@ -20,7 +20,13 @@ import java.util.UUID
 data class BackupImportResult(
     val tripsImported: Int,
     val expensesImported: Int,
-    val packingItemsImported: Int
+    val packingItemsImported: Int,
+    val itineraryEventsImported: Int = 0,
+    val travelSegmentsImported: Int = 0,
+    val accommodationsImported: Int = 0,
+    val travelDocumentsImported: Int = 0,
+    val emergencyContactsImported: Int = 0,
+    val budgetsImported: Int = 0
 )
 
 class LocalTripStore(context: Context) {
@@ -594,7 +600,17 @@ class LocalTripStore(context: Context) {
 
         val english = root.optJSONObject("preferences")?.optBoolean("english", false) ?: false
         replaceAll(trips, expenses, packing, itinerary, segments, stays, documents, contacts, budgets, english)
-        return BackupImportResult(trips.size, expenses.size, packing.size)
+        return BackupImportResult(
+            tripsImported = trips.size,
+            expensesImported = expenses.size,
+            packingItemsImported = packing.size,
+            itineraryEventsImported = itinerary.size,
+            travelSegmentsImported = segments.size,
+            accommodationsImported = stays.size,
+            travelDocumentsImported = documents.size,
+            emergencyContactsImported = contacts.size,
+            budgetsImported = budgets.size
+        )
     }
 
     private fun replaceAll(
@@ -877,6 +893,9 @@ private class VolgaTrailDatabase(context: Context) :
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
+        // Ask SQLite to overwrite deleted cell content where supported.
+        // This is defence-in-depth, not database encryption or secure erasure.
+        db.execSQL("PRAGMA secure_delete = ON")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
