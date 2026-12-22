@@ -1,0 +1,514 @@
+package com.volgatrail.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.nio.charset.StandardCharsets
+import java.util.UUID
+
+/**
+ * Local-only persistence with an explicit, user-initiated JSON portability format.
+ * No network access or background synchronisation is performed by this class.
+ */
+data class BackupImportResult(
+    val tripsImported: Int,
+    val expensesImported: Int,
+    val packingItemsImported: Int
+)
+
+class LocalTripStore(context: Context) {
+    private val appContext = context.applicationContext
+    private val helper = VolgaTrailDatabase(appContext)
+
+    fun loadEnglish(): Boolean = helper.readableDatabase.rawQuery(
+        "SELECT value FROM app_preferences WHERE key = ?", arrayOf("english")
+    ).use { cursor ->
+        cursor.moveToFirst() && cursor.getString(0) == "true"
+    }
+
+    fun saveEnglish(value: Boolean) {
+        val values = ContentValues().apply {
+            put("key", "english")
+            put("value", value.toString())
+        }
+        helper.writableDatabase.insertWithOnConflict(
+            "app_preferences", null, values, SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
+    fun loadTrips(): List<Trip> = helper.readableDatabase.rawQuery(
+        "SELECT id, name, destination, start_date, end_date, notes FROM trips ORDER BY rowid",
+        null
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                add(
+                    Trip(
+                        id = id,
+                        name = cursor.getString(1),
+                        destination = cursor.getString(2),
+                        startDate = cursor.getString(3),
+                        endDate = cursor.getString(4),
+                        notes = cursor.getString(5),
+                        itineraryStops = loadStops(id)
+                    )
+                )
+            }
+        }
+    }
+
+    private fun loadStops(tripId: Long): List<String> =
+        helper.readableDatabase.rawQuery(
+            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position",
+            arrayOf(tripId.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+
+    fun saveTrips(items: List<Trip>) {
+        require(items.map { it.id }.distinct().size == items.size) { "Trip IDs must be unique" }
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("trips", null, null)
+            items.forEach { trip ->
+                val values = ContentValues().apply {
+                    put("id", trip.id)
+                    put("name", trip.name)
+                    put("destination", trip.destination)
+                    put("start_date", trip.startDate)
+                    put("end_date", trip.endDate)
+                    put("notes", trip.notes)
+                }
+                db.insertOrThrow("trips", null, values)
+                trip.itineraryStops.forEachIndexed { index, stop ->
+                    db.insertOrThrow(
+                        "itinerary_stops",
+                        null,
+                        ContentValues().apply {
+                            put("trip_id", trip.id)
+                            put("position", index)
+                            put("stop", stop)
+                        }
+                    )
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun loadExpenses(): List<Expense> = helper.readableDatabase.rawQuery(
+        "SELECT id, title, amount, trip_id FROM expenses ORDER BY rowid", null
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                add(
+                    Expense(
+                        id = cursor.getLong(0),
+                        title = cursor.getString(1),
+                        amount = cursor.getDouble(2),
+                        tripId = if (cursor.isNull(3)) null else cursor.getLong(3)
+                    )
+                )
+            }
+        }
+    }
+
+    fun saveExpenses(items: List<Expense>) {
+        require(items.map { it.id }.distinct().size == items.size) { "Expense IDs must be unique" }
+        require(items.all { it.title.isNotBlank() && it.amount.isFinite() && it.amount > 0.0 }) {
+            "Expenses must have a description and a positive finite amount"
+        }
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("expenses", null, null)
+            items.forEach { expense ->
+                db.insertOrThrow(
+                    "expenses",
+                    null,
+                    ContentValues().apply {
+                        put("id", expense.id)
+                        put("title", expense.title)
+                        put("amount", expense.amount)
+                        if (expense.tripId == null) putNull("trip_id") else put("trip_id", expense.tripId)
+                    }
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun hasSavedPackingList(): Boolean = helper.readableDatabase.rawQuery(
+        "SELECT value FROM app_preferences WHERE key = ?", arrayOf("packing_initialized")
+    ).use { it.moveToFirst() && it.getString(0) == "true" }
+
+    fun loadPacking(): List<PackingItem> = helper.readableDatabase.rawQuery(
+        "SELECT id, label, packed FROM packing_items ORDER BY rowid", null
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                add(PackingItem(cursor.getLong(0), cursor.getString(1), cursor.getInt(2) == 1))
+            }
+        }
+    }
+
+    fun savePacking(items: List<PackingItem>) {
+        require(items.map { it.id }.distinct().size == items.size) { "Packing item IDs must be unique" }
+        require(items.all { it.label.isNotBlank() }) { "Packing item labels cannot be blank" }
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("packing_items", null, null)
+            items.forEach { item ->
+                db.insertOrThrow(
+                    "packing_items",
+                    null,
+                    ContentValues().apply {
+                        put("id", item.id)
+                        put("label", item.label)
+                        put("packed", if (item.packed) 1 else 0)
+                    }
+                )
+            }
+            db.insertWithOnConflict(
+                "app_preferences",
+                null,
+                ContentValues().apply { put("key", "packing_initialized"); put("value", "true") },
+                SQLiteDatabase.CONFLICT_REPLACE
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Writes a complete, portable snapshot to a user-selected document URI. */
+    @Throws(IOException::class)
+    fun exportTo(uri: Uri) {
+        val root = JSONObject()
+            .put("format", "volgatrail-backup")
+            .put("schemaVersion", BACKUP_SCHEMA_VERSION)
+            .put("exportId", UUID.randomUUID().toString())
+            .put("exportedAtEpochMillis", System.currentTimeMillis())
+            .put("preferences", JSONObject().put("english", loadEnglish()))
+            .put("trips", JSONArray().apply {
+                loadTrips().forEach { trip ->
+                    put(
+                        JSONObject()
+                            .put("id", trip.id)
+                            .put("name", trip.name)
+                            .put("destination", trip.destination)
+                            .put("startDate", trip.startDate)
+                            .put("endDate", trip.endDate)
+                            .put("notes", trip.notes)
+                            .put("itineraryStops", JSONArray(trip.itineraryStops))
+                    )
+                }
+            })
+            .put("expenses", JSONArray().apply {
+                loadExpenses().forEach { expense ->
+                    put(
+                        JSONObject()
+                            .put("id", expense.id)
+                            .put("title", expense.title)
+                            .put("amount", expense.amount)
+                            .put("tripId", expense.tripId ?: JSONObject.NULL)
+                    )
+                }
+            })
+            .put("packingItems", JSONArray().apply {
+                loadPacking().forEach { item ->
+                    put(JSONObject().put("id", item.id).put("label", item.label).put("packed", item.packed))
+                }
+            })
+
+        val output = appContext.contentResolver.openOutputStream(uri, "wt")
+            ?: throw IOException("Unable to open the selected backup destination")
+        output.bufferedWriter(StandardCharsets.UTF_8).use { writer -> writer.write(root.toString(2)) }
+    }
+
+    /**
+     * Validates the entire backup before changing local data. Replacement is atomic:
+     * malformed input or a database error leaves the existing dataset intact.
+     */
+    @Throws(IOException::class, IllegalArgumentException::class)
+    fun importFrom(uri: Uri): BackupImportResult {
+        val input = appContext.contentResolver.openInputStream(uri)
+            ?: throw IOException("Unable to open the selected backup file")
+        val jsonText = input.use { stream ->
+            val bytes = stream.readNBytes(MAX_BACKUP_BYTES + 1)
+            require(bytes.size <= MAX_BACKUP_BYTES) { "Backup file exceeds the 10 MB safety limit" }
+            String(bytes, StandardCharsets.UTF_8)
+        }
+
+        val root = try {
+            JSONObject(jsonText)
+        } catch (error: JSONException) {
+            throw IllegalArgumentException("The selected file is not a valid VolgaTrail backup", error)
+        }
+        require(root.optString("format") == "volgatrail-backup") { "Unsupported backup file format" }
+        require(root.optInt("schemaVersion", -1) == BACKUP_SCHEMA_VERSION) {
+            "This backup version is not supported by this app version"
+        }
+
+        val tripsJson = root.getJSONArray("trips")
+        val trips = (0 until tripsJson.length()).map { index ->
+            val item = tripsJson.getJSONObject(index)
+            val stopsJson = item.optJSONArray("itineraryStops") ?: JSONArray()
+            Trip(
+                id = item.getLong("id"),
+                name = item.getString("name"),
+                destination = item.getString("destination"),
+                startDate = item.optString("startDate"),
+                endDate = item.optString("endDate"),
+                notes = item.optString("notes"),
+                itineraryStops = (0 until stopsJson.length()).map { stopsJson.getString(it) }
+            )
+        }
+        require(trips.map { it.id }.distinct().size == trips.size) { "Backup contains duplicate trip IDs" }
+        trips.forEach { trip ->
+            require(trip.id > 0 && TripDraft(
+                trip.name, trip.destination, trip.startDate, trip.endDate, trip.notes, trip.itineraryStops
+            ).validationError() == null) { "Backup contains an invalid trip" }
+        }
+
+        val expensesJson = root.getJSONArray("expenses")
+        val expenses = (0 until expensesJson.length()).map { index ->
+            val item = expensesJson.getJSONObject(index)
+            Expense(
+                id = item.getLong("id"),
+                title = item.getString("title"),
+                amount = item.getDouble("amount"),
+                tripId = if (!item.has("tripId") || item.isNull("tripId")) null else item.getLong("tripId")
+            )
+        }
+        require(expenses.map { it.id }.distinct().size == expenses.size) { "Backup contains duplicate expense IDs" }
+        val tripIds = trips.map { it.id }.toSet()
+        expenses.forEach { expense ->
+            require(
+                expense.id > 0 && ExpenseDraft(expense.title, expense.amount, expense.tripId).validationError() == null &&
+                    (expense.tripId == null || expense.tripId in tripIds)
+            ) { "Backup contains an invalid expense or broken trip reference" }
+        }
+
+        val packingJson = root.getJSONArray("packingItems")
+        val packing = (0 until packingJson.length()).map { index ->
+            val item = packingJson.getJSONObject(index)
+            PackingItem(item.getLong("id"), item.getString("label"), item.getBoolean("packed"))
+        }
+        require(packing.map { it.id }.distinct().size == packing.size) { "Backup contains duplicate packing IDs" }
+        require(packing.all { it.id > 0 && it.label.isNotBlank() }) { "Backup contains an invalid packing item" }
+
+        val english = root.optJSONObject("preferences")?.optBoolean("english", false) ?: false
+        replaceAll(trips, expenses, packing, english)
+        return BackupImportResult(trips.size, expenses.size, packing.size)
+    }
+
+    private fun replaceAll(
+        trips: List<Trip>,
+        expenses: List<Expense>,
+        packing: List<PackingItem>,
+        english: Boolean
+    ) {
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("expenses", null, null)
+            db.delete("itinerary_stops", null, null)
+            db.delete("trips", null, null)
+            db.delete("packing_items", null, null)
+
+            trips.forEach { trip ->
+                db.insertOrThrow(
+                    "trips", null,
+                    ContentValues().apply {
+                        put("id", trip.id); put("name", trip.name); put("destination", trip.destination)
+                        put("start_date", trip.startDate); put("end_date", trip.endDate); put("notes", trip.notes)
+                    }
+                )
+                trip.itineraryStops.forEachIndexed { index, stop ->
+                    db.insertOrThrow(
+                        "itinerary_stops", null,
+                        ContentValues().apply { put("trip_id", trip.id); put("position", index); put("stop", stop) }
+                    )
+                }
+            }
+            expenses.forEach { expense ->
+                db.insertOrThrow(
+                    "expenses", null,
+                    ContentValues().apply {
+                        put("id", expense.id); put("title", expense.title); put("amount", expense.amount)
+                        if (expense.tripId == null) putNull("trip_id") else put("trip_id", expense.tripId)
+                    }
+                )
+            }
+            packing.forEach { item ->
+                db.insertOrThrow(
+                    "packing_items", null,
+                    ContentValues().apply {
+                        put("id", item.id); put("label", item.label); put("packed", if (item.packed) 1 else 0)
+                    }
+                )
+            }
+            listOf("english" to english.toString(), "packing_initialized" to "true").forEach { (key, value) ->
+                db.insertWithOnConflict(
+                    "app_preferences", null,
+                    ContentValues().apply { put("key", key); put("value", value) },
+                    SQLiteDatabase.CONFLICT_REPLACE
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    companion object {
+        private const val BACKUP_SCHEMA_VERSION = 1
+        private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
+    }
+}
+
+private class VolgaTrailDatabase(context: Context) :
+    SQLiteOpenHelper(context, "volgatrail.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE trips (
+                id INTEGER PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                destination TEXT NOT NULL,
+                start_date TEXT NOT NULL DEFAULT '',
+                end_date TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT ''
+            )""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TABLE itinerary_stops (
+                trip_id INTEGER NOT NULL,
+                position INTEGER NOT NULL,
+                stop TEXT NOT NULL,
+                PRIMARY KEY (trip_id, position),
+                FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+            )""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TABLE expenses (
+                id INTEGER PRIMARY KEY NOT NULL,
+                title TEXT NOT NULL,
+                amount REAL NOT NULL CHECK(amount > 0),
+                trip_id INTEGER NULL,
+                FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE SET NULL
+            )""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TABLE packing_items (
+                id INTEGER PRIMARY KEY NOT NULL,
+                label TEXT NOT NULL,
+                packed INTEGER NOT NULL DEFAULT 0 CHECK(packed IN (0, 1))
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE TABLE app_preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        db.execSQL("PRAGMA foreign_keys=ON")
+        migrateLegacyPreferences(db)
+    }
+
+    private fun migrateLegacyPreferences(db: SQLiteDatabase) {
+        val legacy = readableLegacyPreferences()
+        val trips = runCatching { legacy.getString("trips", "[]") }.getOrDefault("[]")
+        val expenses = runCatching { legacy.getString("expenses", "[]") }.getOrDefault("[]")
+        val packing = runCatching { legacy.getString("packing", "[]") }.getOrDefault("[]")
+        val english = runCatching { legacy.getBoolean("english", false) }.getOrDefault(false)
+
+        runCatching {
+            val array = JSONArray(trips)
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                db.insertOrThrow(
+                    "trips", null,
+                    ContentValues().apply {
+                        put("id", item.getLong("id")); put("name", item.getString("name"))
+                        put("destination", item.getString("destination")); put("start_date", item.optString("start"))
+                        put("end_date", item.optString("end")); put("notes", item.optString("notes"))
+                    }
+                )
+                val stops = item.optJSONArray("stops") ?: JSONArray()
+                for (stopIndex in 0 until stops.length()) {
+                    db.insertOrThrow(
+                        "itinerary_stops", null,
+                        ContentValues().apply {
+                            put("trip_id", item.getLong("id")); put("position", stopIndex)
+                            put("stop", stops.getString(stopIndex))
+                        }
+                    )
+                }
+            }
+        }
+        runCatching {
+            val array = JSONArray(expenses)
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                db.insertOrThrow(
+                    "expenses", null,
+                    ContentValues().apply {
+                        put("id", item.getLong("id")); put("title", item.getString("title"))
+                        put("amount", item.getDouble("amount"))
+                        if (item.has("tripId") && !item.isNull("tripId")) put("trip_id", item.getLong("tripId"))
+                    }
+                )
+            }
+        }
+        runCatching {
+            val array = JSONArray(packing)
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                db.insertOrThrow(
+                    "packing_items", null,
+                    ContentValues().apply {
+                        put("id", item.getLong("id")); put("label", item.getString("label"))
+                        put("packed", if (item.getBoolean("packed")) 1 else 0)
+                    }
+                )
+            }
+        }
+        db.insertOrThrow(
+            "app_preferences", null,
+            ContentValues().apply { put("key", "english"); put("value", english.toString()) }
+        )
+        db.insertOrThrow(
+            "app_preferences", null,
+            ContentValues().apply {
+                put("key", "packing_initialized")
+                put("value", if (legacy.contains("packing")) "true" else "false")
+            }
+        )
+    }
+
+    private fun readableLegacyPreferences() =
+        legacyPreferencesContext.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+
+    private val legacyPreferencesContext: Context
+        get() = contextRef
+
+    private lateinit var contextRef: Context
+
+    init {
+        contextRef = context
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Schema changes must use explicit, data-preserving migrations.
+    }
+}
