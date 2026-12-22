@@ -280,8 +280,25 @@ class LocalTripStoreTest {
     @Test
     fun tripBudgetRequiresPositiveFiniteAmountAndValidCurrency() {
         assertTrue(TripBudget(1L, 1L, "rub", 100.0).validationError() != null)
+        assertTrue(TripBudget(1L, 1L, "ZZZ", 100.0).validationError() != null)
         assertTrue(TripBudget(1L, 1L, "RUB", Double.NaN).validationError() != null)
         assertEquals(null, TripBudget(1L, 1L, "RUB", 100.0).validationError())
+    }
+
+    @Test
+    fun persistenceBoundaryRejectsUnrecognisedBudgetCurrencyWithoutReplacingSavedBudget() {
+        store.saveTrips(listOf(Trip(302L, "Budget validation", "Kazan", "", "", "")))
+        val valid = TripBudget(10L, 302L, "RUB", 15000.0)
+        store.saveTripBudget(valid)
+
+        try {
+            store.saveTripBudget(TripBudget(11L, 302L, "ZZZ", 20000.0))
+            throw AssertionError("Unknown ISO 4217 currency must not cross the persistence boundary")
+        } catch (_: IllegalArgumentException) {
+            // Expected: invalid budget data is rejected before any database write.
+        }
+
+        assertEquals(valid, store.loadTripBudget(302L))
     }
 
     @Test
