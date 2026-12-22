@@ -151,6 +151,15 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun firstLaunchDefaultPackingChecklistCanBeSavedAndReloaded() {
+        val defaults = initialPackingItems(emptyList(), hasSavedList = false)
+        store.savePacking(defaults)
+
+        assertEquals(defaults, store.loadPacking())
+        assertTrue(store.hasSavedPackingList())
+    }
+
+    @Test
     fun legacySharedPreferencesAreMigratedOnFirstDatabaseCreation() {
         val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
         legacy.edit()
