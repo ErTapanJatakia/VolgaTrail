@@ -206,9 +206,14 @@ class BackupValidationTest {
         val exported = java.io.ByteArrayOutputStream()
         store.exportTo(exported)
 
+        store.close()
         context.deleteDatabase("volgatrail.db")
         val restored = LocalTripStore(context)
-        val result = restored.importFrom(java.io.ByteArrayInputStream(exported.toByteArray()))
+        val result = try {
+            restored.importFrom(java.io.ByteArrayInputStream(exported.toByteArray()))
+        } finally {
+            restored.close()
+        }
 
         assertEquals(1, result.tripsImported)
         assertEquals(1, result.expensesImported)
@@ -301,12 +306,16 @@ class BackupValidationTest {
         val output = java.io.ByteArrayOutputStream()
         store.exportTo(output)
 
+        store.close()
         context.deleteDatabase("volgatrail.db")
         val restored = LocalTripStore(context)
-        restored.importFrom(java.io.ByteArrayInputStream(output.toByteArray()))
-
-        assertFalse(restored.hasSavedPackingList())
-        assertTrue(restored.loadPacking().isEmpty())
+        try {
+            restored.importFrom(java.io.ByteArrayInputStream(output.toByteArray()))
+            assertFalse(restored.hasSavedPackingList())
+            assertTrue(restored.loadPacking().isEmpty())
+        } finally {
+            restored.close()
+        }
     }
 
     @Test
@@ -316,12 +325,16 @@ class BackupValidationTest {
         val output = java.io.ByteArrayOutputStream()
         store.exportTo(output)
 
+        store.close()
         context.deleteDatabase("volgatrail.db")
         val restored = LocalTripStore(context)
-        restored.importFrom(java.io.ByteArrayInputStream(output.toByteArray()))
-
-        assertTrue(restored.hasSavedPackingList())
-        assertTrue(restored.loadPacking().isEmpty())
+        try {
+            restored.importFrom(java.io.ByteArrayInputStream(output.toByteArray()))
+            assertTrue(restored.hasSavedPackingList())
+            assertTrue(restored.loadPacking().isEmpty())
+        } finally {
+            restored.close()
+        }
     }
 
     @Test
