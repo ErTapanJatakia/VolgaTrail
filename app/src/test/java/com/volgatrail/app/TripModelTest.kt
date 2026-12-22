@@ -154,6 +154,16 @@ class TripModelTest {
         assertEquals(8L, updated[1].tripId)
         assertEquals(null, updated[2].tripId)
     }
+    @Test fun tripBudgetAcceptsRecognisedIso4217Currencies() {
+        assertEquals(null, TripBudget(1L, 1L, "RUB", 100.0).validationError())
+        assertEquals(null, TripBudget(2L, 1L, "USD", 100.0).validationError())
+    }
+
+    @Test fun tripBudgetRejectsUnknownThreeLetterCurrencyCodes() {
+        assertTrue(TripBudget(1L, 1L, "ZZZ", 100.0).validationError() != null)
+        assertTrue(TripBudget(2L, 1L, "rub", 100.0).validationError() != null)
+    }
+
     @Test fun tripFinancialSummaryCalculatesRemainingBudgetAndUtilization() {
         val expenses = listOf(
             Expense(1L, "Train", 2500.0, 42L),
