@@ -26,7 +26,7 @@ Travel-document records are metadata only. Do not store passport numbers, identi
 - Current schema version: `2`
 - Character encoding: UTF-8 JSON
 - New exports include a SHA-256 checksum over the payload; import verifies it when present. Older backups without a checksum remain importable.
-- Import size limit: 10 MiB for both plaintext and encrypted streams.
+- Backup size limit: 10 MiB for both plaintext and encrypted exports/imports. Exports reject oversized snapshots before writing output; URI-based plaintext and encrypted exports complete snapshot validation (and encrypted-envelope generation) before opening a destination that may be truncated.
 - Plaintext and authenticated encrypted stream imports use strict UTF-8 decoding; malformed or unmappable byte sequences are rejected before JSON parsing or database replacement.
 - Backup snapshots are read within a single SQLite read transaction so concurrent writes cannot produce a mixed-time export.
 - The backup preserves both language preference and whether the packing list was explicitly initialised; older backups without that preference retain the historical restore default.
