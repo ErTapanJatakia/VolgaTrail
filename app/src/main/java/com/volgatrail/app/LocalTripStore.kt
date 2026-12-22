@@ -42,6 +42,8 @@ private class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
     }
 }
 
+private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
+
 private fun readBackupUtf8(input: java.io.InputStream): String {
     val output = WipingByteArrayOutputStream()
     val buffer = ByteArray(8192)
@@ -49,14 +51,22 @@ private fun readBackupUtf8(input: java.io.InputStream): String {
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            require(output.size() <= (10 * 1024 * 1024) - count) {
+            require(output.size() <= MAX_BACKUP_BYTES - count) {
                 "Backup file exceeds the 10 MB safety limit"
             }
             output.write(buffer, 0, count)
         }
         val bytes = output.takeBytesAndWipe()
         return try {
-            String(bytes, StandardCharsets.UTF_8)
+            try {
+                StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(bytes))
+                    .toString()
+            } catch (error: java.nio.charset.CharacterCodingException) {
+                throw IllegalArgumentException("Backup file is not valid UTF-8", error)
+            }
         } finally {
             bytes.fill(0)
         }
@@ -504,10 +514,20 @@ class LocalTripStore(context: Context) {
     fun exportTo(uri: Uri) {
         // Build and validate the complete snapshot before opening the destination.
         // Some document providers truncate an existing file as soon as it is opened.
-        val json = buildBackupJson().toString(2)
         val output = appContext.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Unable to open the selected backup destination")
-        output.bufferedWriter(StandardCharsets.UTF_8).use { it.write(json) }
+        output.use { exportTo(it) }
+    }
+
+    /** Stream overload for document adapters and deterministic offline tests. */
+    fun exportTo(output: java.io.OutputStream) {
+        val bytes = buildBackupJson().toString(2).toByteArray(StandardCharsets.UTF_8)
+        try {
+            output.write(bytes)
+            output.flush()
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     /** Writes an authenticated, password-protected backup to a user-selected document. */
@@ -545,9 +565,12 @@ class LocalTripStore(context: Context) {
     fun importFrom(uri: Uri): BackupImportResult {
         val input = appContext.contentResolver.openInputStream(uri)
             ?: throw IOException("Unable to open the selected backup file")
-        val jsonText = input.use { stream -> readBackupUtf8(stream) }
-        return importBackupTextForTest(jsonText)
+        return input.use { importFrom(it) }
     }
+
+    /** Stream overload with the same size and strict UTF-8 checks as document restore. */
+    fun importFrom(input: java.io.InputStream): BackupImportResult =
+        importBackupTextForTest(readBackupUtf8(input))
 
     /** Decrypts and validates a backup before the atomic database replacement begins. */
     @Throws(IOException::class, IllegalArgumentException::class, java.security.GeneralSecurityException::class)
@@ -805,7 +828,6 @@ class LocalTripStore(context: Context) {
 
     companion object {
         private const val BACKUP_SCHEMA_VERSION = 2
-        private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
     }
 }
 
