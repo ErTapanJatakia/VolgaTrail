@@ -17,6 +17,16 @@ import java.util.UUID
  * Local-only persistence with an explicit, user-initiated JSON portability format.
  * No network access or background synchronisation is performed by this class.
  */
+data class DatabaseIntegrityReport(
+    val integrityMessages: List<String>,
+    val foreignKeyViolations: List<String>
+) {
+    val isHealthy: Boolean
+        get() = integrityMessages.size == 1 &&
+            integrityMessages.single().equals("ok", ignoreCase = true) &&
+            foreignKeyViolations.isEmpty()
+}
+
 data class BackupImportResult(
     val tripsImported: Int,
     val expensesImported: Int,
@@ -81,6 +91,29 @@ private fun readBackupUtf8(input: java.io.InputStream): String {
 class LocalTripStore(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private val helper = VolgaTrailDatabase(appContext)
+
+    /**
+     * Runs SQLite's structural integrity check and explicit foreign-key validation.
+     * This is an on-demand diagnostic; it does not mutate data or run in the background.
+     */
+    fun verifyDatabaseIntegrity(): DatabaseIntegrityReport {
+        val db = helper.readableDatabase
+        val integrity = db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        val foreignKeys = db.rawQuery("PRAGMA foreign_key_check", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val table = cursor.getString(0)
+                    val rowId = if (cursor.isNull(1)) "null" else cursor.getString(1)
+                    val parent = cursor.getString(2)
+                    val constraint = cursor.getInt(3)
+                    add("$table row $rowId references missing $parent (constraint $constraint)")
+                }
+            }
+        }
+        return DatabaseIntegrityReport(integrity, foreignKeys)
+    }
 
     /** Releases the underlying SQLite helper and its open database connection. */
     override fun close() = helper.close()
