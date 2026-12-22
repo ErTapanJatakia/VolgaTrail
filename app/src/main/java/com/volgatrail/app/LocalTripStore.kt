@@ -378,7 +378,7 @@ class LocalTripStore(context: Context) {
 
     /** Writes a complete, portable snapshot to a user-selected document URI. */
     @Throws(IOException::class)
-    fun exportTo(uri: Uri) {
+    private fun buildBackupJson(): JSONObject {
         val root = JSONObject()
             .put("format", "volgatrail-backup")
             .put("schemaVersion", BACKUP_SCHEMA_VERSION)
@@ -459,9 +459,32 @@ class LocalTripStore(context: Context) {
 
         root.put("payloadSha256", backupPayloadSha256(root.toString()))
 
+        return root
+    }
+
+    /** Writes the current portable JSON snapshot to a user-selected document. */
+    @Throws(IOException::class)
+    fun exportTo(uri: Uri) {
         val output = appContext.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Unable to open the selected backup destination")
-        output.bufferedWriter(StandardCharsets.UTF_8).use { writer -> writer.write(root.toString(2)) }
+        output.bufferedWriter(StandardCharsets.UTF_8).use { it.write(buildBackupJson().toString(2)) }
+    }
+
+    /** Writes an authenticated, password-protected backup to a user-selected document. */
+    @Throws(IOException::class, java.security.GeneralSecurityException::class)
+    fun exportEncryptedTo(uri: Uri, password: CharArray) {
+        val output = appContext.contentResolver.openOutputStream(uri, "w")
+            ?: throw IOException("Unable to open the selected encrypted backup destination")
+        val payload = buildBackupJson().toString().toByteArray(StandardCharsets.UTF_8)
+        try {
+            output.use { stream ->
+                BackupEncryption.encryptStream(
+                    java.io.ByteArrayInputStream(payload), stream, password
+                )
+            }
+        } finally {
+            payload.fill(0)
+        }
     }
 
     /**
@@ -485,7 +508,27 @@ class LocalTripStore(context: Context) {
             }
             String(output.toByteArray(), StandardCharsets.UTF_8)
         }
+        return importBackupText(jsonText)
+    }
 
+    /** Decrypts and validates a backup before the atomic database replacement begins. */
+    @Throws(IOException::class, IllegalArgumentException::class, java.security.GeneralSecurityException::class)
+    fun importEncryptedFrom(uri: Uri, password: CharArray): BackupImportResult {
+        val input = appContext.contentResolver.openInputStream(uri)
+            ?: throw IOException("Unable to open the selected encrypted backup")
+        val plaintext = java.io.ByteArrayOutputStream()
+        input.use { stream ->
+            BackupEncryption.decryptStream(stream, plaintext, password)
+        }
+        val bytes = plaintext.toByteArray()
+        return try {
+            importBackupText(String(bytes, StandardCharsets.UTF_8))
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    private fun importBackupText(jsonText: String): BackupImportResult {
         val root = try {
             JSONObject(jsonText)
         } catch (error: JSONException) {
