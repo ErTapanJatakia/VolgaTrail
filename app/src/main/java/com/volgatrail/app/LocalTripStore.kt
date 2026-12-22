@@ -740,7 +740,8 @@ class LocalTripStore(context: Context) : AutoCloseable {
         } catch (error: JSONException) {
             throw IllegalArgumentException("The selected file is not a valid VolgaTrail backup", error)
         }
-        require(root.optString("format") == "volgatrail-backup") { "Unsupported backup file format" }
+        require(root.has("format") && root.get("format") is String &&
+            root.getString("format") == "volgatrail-backup") { "Unsupported backup file format" }
         val suppliedDigest = root.optString("payloadSha256", "")
         if (suppliedDigest.isNotBlank()) {
             root.remove("payloadSha256")
@@ -750,7 +751,11 @@ class LocalTripStore(context: Context) : AutoCloseable {
             }
             root.put("payloadSha256", suppliedDigest)
         }
-        require(root.optInt("schemaVersion", -1) in 1..BACKUP_SCHEMA_VERSION) {
+        val schemaValue = root.opt("schemaVersion")
+        require(schemaValue is Number &&
+            schemaValue.toDouble().isFinite() &&
+            schemaValue.toDouble() % 1.0 == 0.0 &&
+            schemaValue.toDouble() in 1.0..BACKUP_SCHEMA_VERSION.toDouble()) {
             "This backup version is not supported by this app version"
         }
 
@@ -853,9 +858,9 @@ class LocalTripStore(context: Context) : AutoCloseable {
             require(!root.isNull("preferences")) { "Backup preferences must be a JSON object" }
             root.getJSONObject("preferences")
         } else null
-        val english = preferences?.optBoolean("english", false) ?: false
+        val english = preferences?.optionalBoolean("english", false) ?: false
         // Older backups did not record this UI state; preserve historical restore behaviour.
-        val packingInitialized = preferences?.optBoolean("packingInitialized", true) ?: true
+        val packingInitialized = preferences?.optionalBoolean("packingInitialized", true) ?: true
         replaceAll(trips, expenses, packing, itinerary, segments, stays, documents, contacts, budgets, english, packingInitialized)
         return BackupImportResult(
             tripsImported = trips.size,
@@ -980,6 +985,13 @@ internal fun backupPayloadSha256(payload: String): String =
     MessageDigest.getInstance("SHA-256")
         .digest(payload.toByteArray(StandardCharsets.UTF_8))
         .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
+private fun JSONObject.optionalBoolean(name: String, defaultValue: Boolean): Boolean? {
+    if (!has(name)) return defaultValue
+    require(!isNull(name)) { "Backup preference '$name' must be a boolean" }
+    return get(name) as? Boolean
+        ?: throw IllegalArgumentException("Backup preference '$name' must be a boolean")
+}
 
 private fun JSONObject.optionalArray(name: String): JSONArray? {
     if (!has(name)) return null
