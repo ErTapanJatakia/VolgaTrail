@@ -70,6 +70,11 @@ data class ItineraryEvent(
     }
 }
 
+private fun isValidIsoLocalDateTime(value: String): Boolean {
+    if (!value.matches(Regex("\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d"))) return false
+    return isValidIsoDate(value.substring(0, 10))
+}
+
 enum class TravelSegmentType { FLIGHT, TRAIN, BUS, FERRY, CAR, OTHER }
 
 data class TravelSegment(
@@ -88,6 +93,12 @@ data class TravelSegment(
     fun validationError(): String? = when {
         id <= 0 || tripId <= 0 -> "Travel segment and trip IDs must be positive"
         origin.isBlank() || destination.isBlank() -> "Travel origin and destination are required"
+        departureAt.isNotBlank() && !isValidIsoLocalDateTime(departureAt) ->
+            "Use a valid departure date and time in YYYY-MM-DDTHH:MM format"
+        arrivalAt.isNotBlank() && !isValidIsoLocalDateTime(arrivalAt) ->
+            "Use a valid arrival date and time in YYYY-MM-DDTHH:MM format"
+        departureAt.isNotBlank() && arrivalAt.isNotBlank() && arrivalAt < departureAt ->
+            "Arrival must not be before departure"
         position < 0 -> "Travel segment position cannot be negative"
         else -> null
     }
