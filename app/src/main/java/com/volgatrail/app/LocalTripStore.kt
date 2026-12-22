@@ -757,7 +757,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
         val tripsJson = root.getJSONArray("trips")
         val trips = (0 until tripsJson.length()).map { index ->
             val item = tripsJson.getJSONObject(index)
-            val stopsJson = item.optJSONArray("itineraryStops") ?: JSONArray()
+            val stopsJson = item.optionalArray("itineraryStops") ?: JSONArray()
             Trip(
                 id = item.getLong("id"),
                 name = item.getString("name"),
@@ -804,31 +804,31 @@ class LocalTripStore(context: Context) : AutoCloseable {
         require(packing.map { it.id }.distinct().size == packing.size) { "Backup contains duplicate packing IDs" }
         require(packing.all { it.id > 0 && it.label.isNotBlank() }) { "Backup contains an invalid packing item" }
 
-        val itinerary = root.optJSONArray("itineraryEvents").toRecords { item -> ItineraryEvent(
+        val itinerary = root.optionalArray("itineraryEvents").toRecords { item -> ItineraryEvent(
             item.getLong("id"), item.getLong("tripId"), item.getString("title"), item.getString("date"),
             item.optString("startTime"), item.optString("endTime"), item.optString("location"),
             item.optString("notes"), item.optInt("position")
         ) }
-        val segments = root.optJSONArray("travelSegments").toRecords { item -> TravelSegment(
+        val segments = root.optionalArray("travelSegments").toRecords { item -> TravelSegment(
             item.getLong("id"), item.getLong("tripId"), TravelSegmentType.valueOf(item.getString("type")),
             item.optString("provider"), item.getString("origin"), item.getString("destination"),
             item.optString("departureAt"), item.optString("arrivalAt"), item.optString("bookingReference"),
             item.optString("notes"), item.optInt("position")
         ) }
-        val stays = root.optJSONArray("accommodations").toRecords { item -> Accommodation(
+        val stays = root.optionalArray("accommodations").toRecords { item -> Accommodation(
             item.getLong("id"), item.getLong("tripId"), item.getString("name"), item.optString("address"),
             item.optString("checkInDate"), item.optString("checkOutDate"), item.optString("bookingReference"),
             item.optString("contact"), item.optString("notes")
         ) }
-        val documents = root.optJSONArray("travelDocuments").toRecords { item -> TravelDocument(
+        val documents = root.optionalArray("travelDocuments").toRecords { item -> TravelDocument(
             item.getLong("id"), item.getLong("tripId"), item.getString("title"), item.optString("documentType"),
             item.optString("issuer"), item.optString("expiryDate"), item.optString("reminderNotes")
         ) }
-        val contacts = root.optJSONArray("emergencyContacts").toRecords { item -> EmergencyContact(
+        val contacts = root.optionalArray("emergencyContacts").toRecords { item -> EmergencyContact(
             item.getLong("id"), item.getLong("tripId"), item.getString("name"), item.optString("relationship"),
             item.getString("phone"), item.optString("notes")
         ) }
-        val budgets = root.optJSONArray("tripBudgets").toRecords { item -> TripBudget(
+        val budgets = root.optionalArray("tripBudgets").toRecords { item -> TripBudget(
             item.getLong("id"), item.getLong("tripId"), item.getString("currencyCode"), item.getDouble("plannedAmount")
         ) }
         val tripIdsForRecords = trips.map { it.id }.toSet()
@@ -849,7 +849,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
             "Backup contains invalid travel planning data"
         }
 
-        val preferences = root.optJSONObject("preferences")
+        val preferences = if (root.has("preferences")) {\n            require(!root.isNull("preferences")) { "Backup preferences must be a JSON object" }\n            root.getJSONObject("preferences")\n        } else null
         val english = preferences?.optBoolean("english", false) ?: false
         // Older backups did not record this UI state; preserve historical restore behaviour.
         val packingInitialized = preferences?.optBoolean("packingInitialized", true) ?: true
@@ -978,7 +978,7 @@ internal fun backupPayloadSha256(payload: String): String =
         .digest(payload.toByteArray(StandardCharsets.UTF_8))
         .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
-private inline fun <T> JSONArray?.toRecords(mapper: (JSONObject) -> T): List<T> {
+private fun JSONObject.optionalArray(name: String): JSONArray? {\n    if (!has(name)) return null\n    require(!isNull(name)) { "Backup collection must be a JSON array" }\n    return getJSONArray(name)\n}\n\nprivate inline fun <T> JSONArray?.toRecords(mapper: (JSONObject) -> T): List<T> {
     if (this == null) return emptyList()
     return (0 until length()).map { mapper(getJSONObject(it)) }
 }
