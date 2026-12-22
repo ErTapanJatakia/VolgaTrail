@@ -58,11 +58,11 @@ object BackupEncryption {
                 }.toByteArray()
             } finally {
                 encrypted.fill(0)
-                header.fill(0)
-                salt.fill(0)
-                iv.fill(0)
             }
         } finally {
+            header.fill(0)
+            salt.fill(0)
+            iv.fill(0)
             key.encoded.fill(0)
         }
     }
