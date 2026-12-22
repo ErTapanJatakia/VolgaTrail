@@ -157,6 +157,11 @@ class LocalTripStoreTest {
         assertEquals(PackingItem(9L, "Tickets", true), migrated.loadPacking().single())
         assertTrue(migrated.loadEnglish())
         assertTrue(migrated.hasSavedPackingList())
+        // Source preferences are retired only after SQLite has committed the migration.
+        assertFalse(legacy.contains("trips"))
+        assertFalse(legacy.contains("expenses"))
+        assertFalse(legacy.contains("packing"))
+        assertFalse(legacy.contains("english"))
         migrated.close()
     }
 
