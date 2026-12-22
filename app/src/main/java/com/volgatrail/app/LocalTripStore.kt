@@ -445,12 +445,42 @@ class LocalTripStore(context: Context) : AutoCloseable {
         helper.writableDatabase.delete("trip_budgets", "trip_id = ?", arrayOf(tripId.toString()))
     }
 
+    /**
+     * SQLite materializes each result row in a CursorWindow (typically around 2 MiB).
+     * Reject an individually oversized row using SQL byte counts before loading any
+     * user text into a Cursor. This keeps export failure deterministic and prevents
+     * SQLiteBlobTooBigException from bypassing the normal backup-size validation.
+     */
+    private fun ensureBackupRowsFitCursorWindow(db: SQLiteDatabase) {
+        val maxSafeRowBytes = 1_500_000L
+        val rowTextExpressions = listOf(
+            "trips" to "length(CAST(name AS BLOB)) + length(CAST(destination AS BLOB)) + length(CAST(start_date AS BLOB)) + length(CAST(end_date AS BLOB)) + length(CAST(notes AS BLOB))",
+            "itinerary_stops" to "length(CAST(stop AS BLOB))",
+            "expenses" to "length(CAST(title AS BLOB))",
+            "packing_items" to "length(CAST(label AS BLOB))",
+            "itinerary_events" to "length(CAST(title AS BLOB)) + length(CAST(date AS BLOB)) + length(CAST(start_time AS BLOB)) + length(CAST(end_time AS BLOB)) + length(CAST(location AS BLOB)) + length(CAST(notes AS BLOB))",
+            "travel_segments" to "length(CAST(type AS BLOB)) + length(CAST(provider AS BLOB)) + length(CAST(origin AS BLOB)) + length(CAST(destination AS BLOB)) + length(CAST(departure_at AS BLOB)) + length(CAST(arrival_at AS BLOB)) + length(CAST(booking_reference AS BLOB)) + length(CAST(notes AS BLOB))",
+            "accommodations" to "length(CAST(name AS BLOB)) + length(CAST(address AS BLOB)) + length(CAST(check_in_date AS BLOB)) + length(CAST(check_out_date AS BLOB)) + length(CAST(booking_reference AS BLOB)) + length(CAST(contact AS BLOB)) + length(CAST(notes AS BLOB))",
+            "travel_documents" to "length(CAST(title AS BLOB)) + length(CAST(document_type AS BLOB)) + length(CAST(issuer AS BLOB)) + length(CAST(expiry_date AS BLOB)) + length(CAST(reminder_notes AS BLOB))",
+            "emergency_contacts" to "length(CAST(name AS BLOB)) + length(CAST(relationship AS BLOB)) + length(CAST(phone AS BLOB)) + length(CAST(notes AS BLOB))"
+        )
+        rowTextExpressions.forEach { (table, expression) ->
+            val largestRowBytes = db.rawQuery(
+                "SELECT COALESCE(MAX($expression), 0) FROM $table", null
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+            require(largestRowBytes <= maxSafeRowBytes) {
+                "A backup record is too large to safely export (10 MB safety limit)"
+            }
+        }
+    }
+
     /** Writes a complete, portable snapshot to a user-selected document URI. */
     @Throws(IOException::class)
     private fun buildBackupJson(): JSONObject {
         val db = helper.readableDatabase
         db.beginTransactionNonExclusive()
         try {
+        ensureBackupRowsFitCursorWindow(db)
         val root = JSONObject()
             .put("format", "volgatrail-backup")
             .put("schemaVersion", BACKUP_SCHEMA_VERSION)
