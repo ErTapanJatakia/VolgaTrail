@@ -84,6 +84,37 @@ class BackupEncryptionTest {
     }
 
     @Test
+    fun streamDecryptionPreservesExistingOutputWhenAuthenticationFails() {
+        val encrypted = BackupEncryption.encrypt(
+            "sensitive backup payload".toByteArray(), "correct-password".toCharArray()
+        )
+        encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
+        val output = ByteArrayOutputStream().apply { write(byteArrayOf(11, 12, 13)) }
+
+        assertThrows(AEADBadTagException::class.java) {
+            BackupEncryption.decryptStream(
+                ByteArrayInputStream(encrypted), output, "correct-password".toCharArray()
+            )
+        }
+        assertArrayEquals(byteArrayOf(11, 12, 13), output.toByteArray())
+    }
+
+    @Test
+    fun excessiveKdfIterationCountIsRejectedBeforeKeyDerivation() {
+        val encrypted = BackupEncryption.encrypt(byteArrayOf(1, 2, 3), "correct-password".toCharArray())
+        // Header stores the big-endian iteration count at byte offset 5.
+        val excessive = 600_001
+        encrypted[5] = (excessive ushr 24).toByte()
+        encrypted[6] = (excessive ushr 16).toByte()
+        encrypted[7] = (excessive ushr 8).toByte()
+        encrypted[8] = excessive.toByte()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.decrypt(encrypted, "correct-password".toCharArray())
+        }
+    }
+
+    @Test
     fun oversizedStreamIsRejectedBeforeAnyOutputIsWritten() {
         val oversized = ByteArray(10 * 1024 * 1024 + 1)
         val output = ByteArrayOutputStream()
