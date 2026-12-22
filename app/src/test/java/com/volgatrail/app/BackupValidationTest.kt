@@ -1,0 +1,136 @@
+package com.volgatrail.app
+
+import android.content.Context
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class BackupValidationTest {
+    private lateinit var context: Context
+    private lateinit var store: LocalTripStore
+
+    @Before
+    fun setUp() {
+        context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase("volgatrail.db")
+        store = LocalTripStore(context)
+        store.saveTrips(listOf(Trip(1L, "Keep existing", "Moscow", "", "", "")))
+    }
+
+    @After
+    fun tearDown() {
+        context.deleteDatabase("volgatrail.db")
+    }
+
+    private fun backup(
+        trips: String = """[{"id":2,"name":"Incoming","destination":"Kazan","startDate":"","endDate":"","notes":"","itineraryStops":[]}]""",
+        expenses: String = "[]",
+        packing: String = "[]",
+        itinerary: String = "[]",
+        segments: String = "[]",
+        stays: String = "[]",
+        documents: String = "[]",
+        contacts: String = "[]",
+        budgets: String = "[]"
+    ) = """{"format":"volgatrail-backup","schemaVersion":2,"trips":$trips,"expenses":$expenses,"packingItems":$packing,"itineraryEvents":$itinerary,"travelSegments":$segments,"accommodations":$stays,"travelDocuments":$documents,"emergencyContacts":$contacts,"tripBudgets":$budgets}"""
+
+    private fun assertRejectedWithoutReplacement(payload: String) {
+        try {
+            store.importBackupTextForTest(payload)
+            throw AssertionError("Invalid backup should be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected validation failure before database replacement.
+        }
+        assertEquals("Keep existing", store.loadTrips().single().name)
+    }
+
+    @Test
+    fun plaintextBackupImportsAllStructuredCategoriesAndPreferences() {
+        val payload = backup(
+            expenses = """[{"id":3,"title":"Train","amount":1200.0,"tripId":2}]""",
+            packing = """[{"id":4,"label":"Passport","packed":true}]""",
+            itinerary = """[{"id":5,"tripId":2,"title":"Museum","date":"2027-05-02"}]""",
+            segments = """[{"id":6,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan"}]""",
+            stays = """[{"id":7,"tripId":2,"name":"Hotel"}]""",
+            documents = """[{"id":8,"tripId":2,"title":"Ticket"}]""",
+            contacts = """[{"id":9,"tripId":2,"name":"Host","phone":"+79990000000"}]""",
+            budgets = """[{"id":10,"tripId":2,"currencyCode":"RUB","plannedAmount":5000.0}]"""
+        ).replace("\"schemaVersion\":2", "\"schemaVersion\":2,\"preferences\":{\"english\":true}")
+
+        val result = store.importBackupTextForTest(payload)
+
+        assertEquals(1, result.tripsImported)
+        assertEquals(1, result.expensesImported)
+        assertEquals(1, result.packingItemsImported)
+        assertEquals(1, result.itineraryEventsImported)
+        assertEquals(1, result.travelSegmentsImported)
+        assertEquals(1, result.accommodationsImported)
+        assertEquals(1, result.travelDocumentsImported)
+        assertEquals(1, result.emergencyContactsImported)
+        assertEquals(1, result.budgetsImported)
+        assertEquals("Incoming", store.loadTrips().single().name)
+        assertEquals("Museum", store.loadItinerary(2L).single().title)
+        assertEquals("TRAIN", store.loadTravelSegments(2L).single().type.name)
+        assertEquals("Hotel", store.loadAccommodations(2L).single().name)
+        assertEquals("Ticket", store.loadTravelDocuments(2L).single().title)
+        assertEquals("+79990000000", store.loadEmergencyContacts(2L).single().phone)
+        assertEquals(5000.0, store.loadTripBudget(2L)!!.plannedAmount, 0.001)
+        assertTrue(store.loadEnglish())
+    }
+
+    @Test
+    fun duplicateTripIdsAreRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            trips = """[{"id":2,"name":"A","destination":"Kazan"},{"id":2,"name":"B","destination":"Sochi"}]"""
+        ))
+    }
+
+    @Test
+    fun expenseWithUnknownTripReferenceIsRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            expenses = """[{"id":3,"title":"Train","amount":1200.0,"tripId":404}]"""
+        ))
+    }
+
+    @Test
+    fun structuredRecordsWithUnknownTripReferenceAreRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            itinerary = """[{"id":3,"tripId":404,"title":"Museum","date":"2027-05-02"}]"""
+        ))
+    }
+
+    @Test
+    fun invalidStructuredDatesAndEnumValuesAreRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            itinerary = """[{"id":3,"tripId":2,"title":"Museum","date":"2027-02-30"}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            segments = """[{"id":4,"tripId":2,"type":"TELEPORT","origin":"A","destination":"B"}]"""
+        ))
+    }
+
+    @Test
+    fun duplicateIdsWithinStructuredCategoryAreRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            itinerary = """[{"id":3,"tripId":2,"title":"A","date":"2027-05-02"},{"id":3,"tripId":2,"title":"B","date":"2027-05-03"}]"""
+        ))
+    }
+
+    @Test
+    fun invalidBudgetAndDocumentMetadataAreRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            budgets = """[{"id":3,"tripId":2,"currencyCode":"rub","plannedAmount":100.0}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            documents = """[{"id":4,"tripId":2,"title":"Passport","expiryDate":"2027-02-30"}]"""
+        ))
+    }
+}
