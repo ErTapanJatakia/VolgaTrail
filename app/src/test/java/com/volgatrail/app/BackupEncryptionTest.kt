@@ -113,4 +113,30 @@ class BackupEncryptionTest {
             BackupEncryption.encrypt(ByteArray(10 * 1024 * 1024 + 1), "correct-password".toCharArray())
         }
     }
+    @Test
+    fun unsafeKdfIterationCountIsRejectedBeforeKeyDerivation() {
+        val encrypted = BackupEncryption.encrypt(byteArrayOf(1, 2, 3), "correct-password".toCharArray())
+        // Envelope: 4-byte magic, 1-byte version, then a big-endian KDF iteration count.
+        encrypted[5] = 0
+        encrypted[6] = 0
+        encrypted[7] = 0
+        encrypted[8] = 1 // Below the minimum accepted 100,000 iterations.
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.decrypt(encrypted, "correct-password".toCharArray())
+        }
+    }
+
+    @Test
+    fun truncatedEnvelopeAndInvalidMagicAreRejected() {
+        val encrypted = BackupEncryption.encrypt(byteArrayOf(1, 2, 3), "correct-password".toCharArray())
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.decrypt(encrypted.copyOf(encrypted.size - 1), "correct-password".toCharArray())
+        }
+        encrypted[0] = 'X'.code.toByte()
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.decrypt(encrypted, "correct-password".toCharArray())
+        }
+    }
+
 }
