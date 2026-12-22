@@ -122,7 +122,7 @@ class LocalTripStore(context: Context) {
 
     private fun loadStops(tripId: Long): List<String> =
         helper.readableDatabase.rawQuery(
-            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position",
+            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position, id",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
@@ -267,7 +267,7 @@ class LocalTripStore(context: Context) {
 
     fun loadItinerary(tripId: Long): List<ItineraryEvent> =
         helper.readableDatabase.rawQuery(
-            "SELECT id, trip_id, title, date, start_time, end_time, location, notes, position FROM itinerary_events WHERE trip_id = ? ORDER BY date, start_time, position",
+            "SELECT id, trip_id, title, date, start_time, end_time, location, notes, position FROM itinerary_events WHERE trip_id = ? ORDER BY date, start_time, position, id",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(ItineraryEvent(
@@ -325,7 +325,7 @@ class LocalTripStore(context: Context) {
 
     fun loadAccommodations(tripId: Long): List<Accommodation> =
         helper.readableDatabase.rawQuery(
-            "SELECT id, trip_id, name, address, check_in_date, check_out_date, booking_reference, contact, notes FROM accommodations WHERE trip_id = ? ORDER BY check_in_date",
+            "SELECT id, trip_id, name, address, check_in_date, check_out_date, booking_reference, contact, notes FROM accommodations WHERE trip_id = ? ORDER BY check_in_date, id",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(Accommodation(
@@ -353,7 +353,7 @@ class LocalTripStore(context: Context) {
 
     fun loadTravelDocuments(tripId: Long): List<TravelDocument> =
         helper.readableDatabase.rawQuery(
-            "SELECT id, trip_id, title, document_type, issuer, expiry_date, reminder_notes FROM travel_documents WHERE trip_id = ? ORDER BY expiry_date",
+            "SELECT id, trip_id, title, document_type, issuer, expiry_date, reminder_notes FROM travel_documents WHERE trip_id = ? ORDER BY expiry_date, id",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(TravelDocument(
@@ -380,7 +380,7 @@ class LocalTripStore(context: Context) {
 
     fun loadEmergencyContacts(tripId: Long): List<EmergencyContact> =
         helper.readableDatabase.rawQuery(
-            "SELECT id, trip_id, name, relationship, phone, notes FROM emergency_contacts WHERE trip_id = ? ORDER BY name",
+            "SELECT id, trip_id, name, relationship, phone, notes FROM emergency_contacts WHERE trip_id = ? ORDER BY name, id",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(EmergencyContact(
