@@ -302,6 +302,30 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun failedTripReplacementRollsBackDeletedAndPartiallyInsertedRows() {
+        store.saveTrips(listOf(Trip(303L, "Original trip", "Sochi", "", "", "")))
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        db.execSQL(
+            "CREATE TRIGGER fail_test_trip BEFORE INSERT ON trips " +
+                "WHEN NEW.name = 'FAIL' BEGIN SELECT RAISE(ABORT, 'forced trip write failure'); END"
+        )
+        db.close()
+
+        try {
+            store.saveTrips(listOf(
+                Trip(304L, "First incoming trip", "Kazan", "", "", ""),
+                Trip(305L, "FAIL", "Moscow", "", "", "")
+            ))
+            throw AssertionError("A failed trip write must abort the complete replacement")
+        } catch (_: android.database.sqlite.SQLiteException) {
+            // Expected: the transaction restores the deleted original row and removes
+            // the earlier successful insert from this failed replacement.
+        }
+
+        assertEquals(listOf(Trip(303L, "Original trip", "Sochi", "", "", "")), store.loadTrips())
+    }
+
+    @Test
     fun persistenceBoundaryRejectsInvalidTripsAndOrphanExpenses() {
         try {
             store.saveTrips(listOf(Trip(0L, "Invalid", "Kazan", "", "", "")))
