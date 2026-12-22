@@ -419,7 +419,7 @@ class BackupValidationTest {
 
         assertTrue("Structural SQLite check should remain clean", report.integrityMessages == listOf("ok"))
         assertTrue("Diagnostic must identify the orphaned itinerary row: ${report.foreignKeyViolations}",
-            report.foreignKeyViolations.any { it.contains("itinerary_events") && it.contains("999999") })
+            report.foreignKeyViolations.any { it.contains("itinerary_events") && it.contains("row 991") && it.contains("missing trips") })
         assertFalse(report.isHealthy)
     }
 
