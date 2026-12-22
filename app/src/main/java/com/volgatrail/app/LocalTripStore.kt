@@ -386,7 +386,9 @@ class LocalTripStore(context: Context) {
 }
 
 private class VolgaTrailDatabase(context: Context) :
-    SQLiteOpenHelper(context, "volgatrail.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "volgatrail.db", null, 1) {
+
+    private val legacyPreferences = context.applicationContext.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -429,7 +431,7 @@ private class VolgaTrailDatabase(context: Context) :
     }
 
     private fun migrateLegacyPreferences(db: SQLiteDatabase) {
-        val legacy = readableLegacyPreferences()
+        val legacy = legacyPreferences
         val trips = runCatching { legacy.getString("trips", "[]") }.getOrDefault("[]")
         val expenses = runCatching { legacy.getString("expenses", "[]") }.getOrDefault("[]")
         val packing = runCatching { legacy.getString("packing", "[]") }.getOrDefault("[]")
@@ -497,18 +499,6 @@ private class VolgaTrailDatabase(context: Context) :
                 put("value", if (legacy.contains("packing")) "true" else "false")
             }
         )
-    }
-
-    private fun readableLegacyPreferences() =
-        legacyPreferencesContext.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
-
-    private val legacyPreferencesContext: Context
-        get() = contextRef
-
-    private lateinit var contextRef: Context
-
-    init {
-        contextRef = context
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
