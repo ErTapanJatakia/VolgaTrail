@@ -951,7 +951,7 @@ private inline fun <T> JSONArray?.toRecords(mapper: (JSONObject) -> T): List<T> 
 }
 
 private class VolgaTrailDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "volgatrail.db", null, 2) {
+    SQLiteOpenHelper(context.applicationContext, "volgatrail.db", null, 3) {
 
     private val legacyPreferences = context.applicationContext.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
 
@@ -1065,6 +1065,8 @@ private class VolgaTrailDatabase(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_itinerary_trip_date ON itinerary_events(trip_id, date, start_time)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_transport_trip_position ON travel_segments(trip_id, position)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_documents_trip_expiry ON travel_documents(trip_id, expiry_date)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_accommodations_trip_checkin ON accommodations(trip_id, check_in_date, id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_contacts_trip_name ON emergency_contacts(trip_id, name, id)")
     }
 
     private fun migrateLegacyPreferences(db: SQLiteDatabase) {
@@ -1146,6 +1148,6 @@ private class VolgaTrailDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) createTravelTables(db)
+        if (oldVersion < 3) createTravelTables(db)
     }
 }
