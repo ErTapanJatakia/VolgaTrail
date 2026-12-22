@@ -74,6 +74,11 @@ class LocalTripStore(context: Context) {
 
     fun saveTrips(items: List<Trip>) {
         require(items.map { it.id }.distinct().size == items.size) { "Trip IDs must be unique" }
+        require(items.all { it.id > 0 && TripDraft(
+            it.name, it.destination, it.startDate, it.endDate, it.notes, it.itineraryStops
+        ).validationError() == null && it.itineraryStops.none { stop -> stop.isBlank() } }) {
+            "Trips must have valid IDs, dates, names, destinations and itinerary stops"
+        }
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
@@ -120,9 +125,14 @@ class LocalTripStore(context: Context) {
     }
 
     fun saveExpenses(items: List<Expense>) {
-        require(items.map { it.id }.distinct().size == items.size) { "Expense IDs must be unique" }
+        require(items.map { it.id }.distinct().size == items.size && items.all { it.id > 0 }) {
+            "Expense IDs must be positive and unique"
+        }
         require(items.all { it.title.isNotBlank() && it.amount.isFinite() && it.amount > 0.0 }) {
             "Expenses must have a description and a positive finite amount"
+        }
+        require(items.all { it.tripId == null || loadTrips().any { trip -> trip.id == it.tripId } }) {
+            "Expenses must reference an existing trip"
         }
         val db = helper.writableDatabase
         db.beginTransaction()
@@ -161,7 +171,9 @@ class LocalTripStore(context: Context) {
     }
 
     fun savePacking(items: List<PackingItem>) {
-        require(items.map { it.id }.distinct().size == items.size) { "Packing item IDs must be unique" }
+        require(items.map { it.id }.distinct().size == items.size && items.all { it.id > 0 }) {
+            "Packing item IDs must be positive and unique"
+        }
         require(items.all { it.label.isNotBlank() }) { "Packing item labels cannot be blank" }
         val db = helper.writableDatabase
         db.beginTransaction()
