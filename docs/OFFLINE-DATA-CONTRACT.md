@@ -29,6 +29,7 @@ Travel-document records are metadata only. Do not store passport numbers, identi
 - Backup size limit: 10 MiB for both plaintext and encrypted exports/imports. Exports reject oversized snapshots before writing output; URI-based plaintext and encrypted exports complete snapshot validation (and encrypted-envelope generation) before opening a destination that may be truncated. Export preflight checks individual row size against CursorWindow safety limits and aggregate UTF-8 text size; a database whose text payload alone exceeds the limit is rejected before records are materialised.
 - Plaintext and authenticated encrypted stream imports use strict UTF-8 decoding; malformed or unmappable byte sequences are rejected before JSON parsing or database replacement.
 - Backup snapshots are read within a single SQLite read transaction so concurrent writes cannot produce a mixed-time export.
+- Backup generation loads the trip collection once per snapshot and reuses it when collecting each trip-owned category, avoiding redundant trip-list queries while preserving the same transaction boundary.
 - The backup preserves both language preference and whether the packing list was explicitly initialised; older backups without that preference retain the historical restore default.
 - Plaintext stream export/import overloads are available to document adapters; the Android document-URI methods delegate to the same bounded stream implementation.
 - Schema version 1 backups remain importable; records introduced in version 2 are treated as empty when absent.
@@ -56,3 +57,19 @@ The first database creation migrates the existing `volgatrail_local` SharedPrefe
 ## Protected backup engineering
 
 `BackupEncryption` provides a versioned binary envelope with authenticated header and ciphertext, a random 128-bit salt, a random 96-bit GCM nonce, AES-256-GCM authentication, and PBKDF2-HMAC-SHA256 key derivation. Passwords must be at least eight characters. Decryption rejects malformed headers, unsupported versions, unsafe KDF iteration values, wrong passwords and modified ciphertext. The encrypted path authenticates the complete envelope before releasing plaintext to the parser; the parser validates the full backup before the existing transactional database replacement. Wrong passwords, modified ciphertext and malformed payloads therefore do not begin a restore transaction. Import read buffers, bounded stream backing storage, encryption intermediates and temporary byte arrays are cleared on success and failure paths. JVM strings and parsed JSON objects are immutable or runtime-managed, so their in-memory contents cannot be reliably zeroized; this is best-effort buffer hygiene, not a guarantee of complete process-memory erasure.
+
+
+## Phase 1 backend acceptance checklist
+
+The backend is considered ready for the UI integration phase only after the following checks are complete on the final feature-branch commit:
+
+- [ ] CI unit-test suite passes, including migration, validation, rollback, plaintext portability and encrypted portability tests.
+- [ ] Debug APK assembles and is retained as a CI artifact for inspection.
+- [ ] Offline-boundary verification passes against both the source and merged Android manifests.
+- [ ] SQLite integrity and foreign-key checks pass after a representative full-category restore.
+- [ ] Version 1 database migration and version 1 backup compatibility remain covered by regression tests.
+- [ ] Plaintext and password-protected exports preserve every supported record category and local preferences.
+- [ ] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads leave existing local data unchanged.
+- [ ] No UI integration, merge, signing, store upload or publication is implied by backend acceptance; those are separate project gates.
+
+The UI handoff must expose plaintext and password-protected export as distinct choices, explain that plaintext exports contain personal travel data, and never claim that the live database is application-level encrypted.
