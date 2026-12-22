@@ -215,9 +215,6 @@ class BackupValidationTest {
         val restored = LocalTripStore(context)
         try {
             val result = restored.importFrom(java.io.ByteArrayInputStream(exported.toByteArray()))
-            } finally {
-                restored.close()
-            }
             assertEquals(1, result.tripsImported)
             assertEquals(1, result.expensesImported)
             assertEquals(1, result.packingItemsImported)
