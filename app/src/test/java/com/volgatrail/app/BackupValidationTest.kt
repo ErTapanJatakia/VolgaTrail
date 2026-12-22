@@ -187,4 +187,68 @@ class BackupValidationTest {
         assertRejectedWithoutReplacement(payload)
     }
 
+
+    @Test
+    fun plaintextStreamExportAndImportRoundTripEveryRecordCategory() {
+        store.saveTrips(listOf(Trip(1001L, "Plaintext round trip", "Kazan", "2027-05-01", "2027-05-03", "notes", listOf("Kremlin"))))
+        store.saveExpenses(listOf(Expense(1002L, "Train", 1200.0, 1001L)))
+        store.savePacking(listOf(PackingItem(1003L, "Passport", true)))
+        store.saveItinerary(1001L, listOf(ItineraryEvent(1004L, 1001L, "Museum", "2027-05-02")))
+        store.saveTravelSegments(1001L, listOf(TravelSegment(1005L, 1001L, TravelSegmentType.TRAIN, "Rail", "Moscow", "Kazan")))
+        store.saveAccommodations(1001L, listOf(Accommodation(1006L, 1001L, "Hotel", "Centre")))
+        store.saveTravelDocuments(1001L, listOf(TravelDocument(1007L, 1001L, "Ticket", "Rail")))
+        store.saveEmergencyContacts(1001L, listOf(EmergencyContact(1008L, 1001L, "Host", "Local", "+79990000000")))
+        store.saveTripBudget(TripBudget(1009L, 1001L, "RUB", 5000.0))
+        store.saveEnglish(true)
+
+        val exported = java.io.ByteArrayOutputStream()
+        store.exportTo(exported)
+
+        context.deleteDatabase("volgatrail.db")
+        val restored = LocalTripStore(context)
+        val result = restored.importFrom(java.io.ByteArrayInputStream(exported.toByteArray()))
+
+        assertEquals(1, result.tripsImported)
+        assertEquals(1, result.expensesImported)
+        assertEquals(1, result.packingItemsImported)
+        assertEquals(1, result.itineraryEventsImported)
+        assertEquals(1, result.travelSegmentsImported)
+        assertEquals(1, result.accommodationsImported)
+        assertEquals(1, result.travelDocumentsImported)
+        assertEquals(1, result.emergencyContactsImported)
+        assertEquals(1, result.budgetsImported)
+        assertEquals("Plaintext round trip", restored.loadTrips().single().name)
+        assertEquals(listOf("Kremlin"), restored.loadTrips().single().itineraryStops)
+        assertEquals("Museum", restored.loadItinerary(1001L).single().title)
+        assertEquals("Hotel", restored.loadAccommodations(1001L).single().name)
+        assertEquals("Ticket", restored.loadTravelDocuments(1001L).single().title)
+        assertEquals("+79990000000", restored.loadEmergencyContacts(1001L).single().phone)
+        assertEquals(5000.0, restored.loadTripBudget(1001L)!!.plannedAmount, 0.001)
+        assertTrue(restored.loadEnglish())
+    }
+
+    @Test
+    fun oversizedPlaintextStreamIsRejectedWithoutReplacingExistingData() {
+        val oversized = java.io.ByteArrayInputStream(ByteArray(10 * 1024 * 1024 + 1))
+        try {
+            store.importFrom(oversized)
+            throw AssertionError("Oversized backup must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected size-bound rejection before parsing or database writes.
+        }
+        assertEquals("Keep existing", store.loadTrips().single().name)
+    }
+
+    @Test
+    fun malformedUtf8PlaintextStreamIsRejectedWithoutReplacingExistingData() {
+        val malformedUtf8 = java.io.ByteArrayInputStream(byteArrayOf(0xC3.toByte(), 0x28))
+        try {
+            store.importFrom(malformedUtf8)
+            throw AssertionError("Malformed UTF-8 must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected strict decoder rejection before JSON parsing or database writes.
+        }
+        assertEquals("Keep existing", store.loadTrips().single().name)
+    }
+
 }
