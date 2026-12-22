@@ -7,7 +7,8 @@
 - Backup and restore are explicit user actions against a document URI selected through Android's Storage Access Framework.
 - Export serializes the complete snapshot before opening the selected destination, avoiding premature truncation if database reads or serialization fail.
 - Android automatic backup is disabled. A backup exists only where the user deliberately saves it.
-- The current Storage Access Framework JSON export remains **plaintext** and includes personal travel details. Users should save it to a trusted location and avoid sharing it publicly. A SHA-256 payload checksum detects accidental corruption or incomplete edits, but it is not encryption and does not authenticate the backup against deliberate tampering.\n- An optional password-protected backup path is now integrated at the storage layer through `exportEncryptedTo` and `importEncryptedFrom`, including stream overloads suitable for Storage Access Framework adapters. The existing plaintext JSON `exportTo`/`importFrom` path remains available for compatibility and is not password-protected. The UI must clearly distinguish the two choices.
+- The current Storage Access Framework JSON export remains **plaintext** and includes personal travel details. Users should save it to a trusted location and avoid sharing it publicly. A SHA-256 payload checksum detects accidental corruption or incomplete edits, but it is not encryption and does not authenticate the backup against deliberate tampering.
+- An optional password-protected backup path is now integrated at the storage layer through `exportEncryptedTo` and `importEncryptedFrom`, including stream overloads suitable for Storage Access Framework adapters. The existing plaintext JSON `exportTo`/`importFrom` path remains available for compatibility and is not password-protected. The UI must clearly distinguish the two choices.
 
 ## Record ownership
 
@@ -41,4 +42,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 ## Migration
 
 The first database creation migrates the existing `volgatrail_local` SharedPreferences values for trips, expenses, packing and language preference. Existing SQLite schema version 1 installations receive the additional travel tables through the version 2 migration; existing records are retained.
-\n## Protected backup engineering\n\n`BackupEncryption` provides a versioned binary envelope with authenticated header and ciphertext, a random 128-bit salt, a random 96-bit GCM nonce, AES-256-GCM authentication, and PBKDF2-HMAC-SHA256 key derivation. Passwords must be at least eight characters. Decryption rejects malformed headers, unsupported versions, unsafe KDF iteration values, wrong passwords and modified ciphertext. The encrypted path authenticates the complete envelope before releasing plaintext to the parser; the parser validates the full backup before the existing transactional database replacement. Wrong passwords, modified ciphertext and malformed payloads therefore do not begin a restore transaction.\n
+
+## Protected backup engineering
+
+`BackupEncryption` provides a versioned binary envelope with authenticated header and ciphertext, a random 128-bit salt, a random 96-bit GCM nonce, AES-256-GCM authentication, and PBKDF2-HMAC-SHA256 key derivation. Passwords must be at least eight characters. Decryption rejects malformed headers, unsupported versions, unsafe KDF iteration values, wrong passwords and modified ciphertext. The encrypted path authenticates the complete envelope before releasing plaintext to the parser; the parser validates the full backup before the existing transactional database replacement. Wrong passwords, modified ciphertext and malformed payloads therefore do not begin a restore transaction.
