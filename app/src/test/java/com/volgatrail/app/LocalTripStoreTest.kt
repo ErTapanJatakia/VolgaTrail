@@ -260,4 +260,31 @@ class LocalTripStoreTest {
         assertEquals("Keep", store.loadTrips().single().name)
     }
 
+
+    @Test
+    fun existingVersionOneSqliteDatabaseUpgradesWithoutLosingRecords() {
+        val legacyDb = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        legacyDb.execSQL("CREATE TABLE trips (id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, destination TEXT NOT NULL, start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '')")
+        legacyDb.execSQL("CREATE TABLE itinerary_stops (trip_id INTEGER NOT NULL, position INTEGER NOT NULL, stop TEXT NOT NULL, PRIMARY KEY (trip_id, position), FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE)")
+        legacyDb.execSQL("CREATE TABLE expenses (id INTEGER PRIMARY KEY NOT NULL, title TEXT NOT NULL, amount REAL NOT NULL CHECK(amount > 0), trip_id INTEGER NULL, FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE SET NULL)")
+        legacyDb.execSQL("CREATE TABLE packing_items (id INTEGER PRIMARY KEY NOT NULL, label TEXT NOT NULL, packed INTEGER NOT NULL DEFAULT 0 CHECK(packed IN (0, 1)))")
+        legacyDb.execSQL("CREATE TABLE app_preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        legacyDb.execSQL("INSERT INTO trips(id,name,destination,start_date,end_date,notes) VALUES(41,'Legacy DB trip','Kazan','2027-01-01','2027-01-03','keep me')")
+        legacyDb.execSQL("INSERT INTO itinerary_stops(trip_id,position,stop) VALUES(41,0,'Kremlin')")
+        legacyDb.execSQL("INSERT INTO expenses(id,title,amount,trip_id) VALUES(42,'Train',1500,41)")
+        legacyDb.execSQL("INSERT INTO packing_items(id,label,packed) VALUES(43,'Tickets',1)")
+        legacyDb.execSQL("INSERT INTO app_preferences(key,value) VALUES('english','true')")
+        legacyDb.version = 1
+        legacyDb.close()
+
+        val upgraded = LocalTripStore(context)
+        assertEquals("Legacy DB trip", upgraded.loadTrips().single().name)
+        assertEquals(listOf("Kremlin"), upgraded.loadTrips().single().itineraryStops)
+        assertEquals(41L, upgraded.loadExpenses().single().tripId)
+        assertEquals(PackingItem(43L, "Tickets", true), upgraded.loadPacking().single())
+        upgraded.saveItinerary(41L, listOf(ItineraryEvent(44L, 41L, "Museum", "2027-01-02")))
+        assertEquals("Museum", upgraded.loadItinerary(41L).single().title)
+        assertTrue(upgraded.loadEnglish())
+    }
+
 }
