@@ -17,12 +17,19 @@ VolgaTrail is being developed in this repository using the existing Roamora proj
 ## Initial V1 foundation
 
 - Create and manage trips with destination, dates, route notes and destination notes
+- Maintain structured daily itinerary events with dates, times, locations and ordering
+- Record transport legs (train, bus, flight, ferry, car or other), booking references and journey details
+- Track accommodation, address, stay dates and booking references
+- Keep trip-specific travel-document metadata and expiry reminders (not document scans or ID numbers)
+- Store emergency contacts for each trip
+- Set a trip budget and calculate actual spend, remaining amount and over-budget status
 - Maintain a reusable packing checklist with saved completion state
 - Record trip expenses in Russian rubles, link them to trips and view totals
 - Browse seven bundled bilingual destination guides with offline city and regional search
 - Persist trip, checklist and expense data in a local SQLite database
 - Migrate existing V1 SharedPreferences JSON data into SQLite on first database creation
 - Export and import a versioned JSON backup through a user-selected document location
+- Preserve structured travel records in backups and validate cross-record references before transactional restore
 - Adaptive Compose layouts for phone and tablet form factors
 
 The initial offline guide catalogue covers Moscow, Saint Petersburg, Kazan, Nizhny Novgorod, Yekaterinburg, Sochi and Kaliningrad. Guide notes are evergreen planning prompts; schedules, prices and access rules must be checked separately. Itinerary sharing remains a future expansion item.
@@ -42,7 +49,9 @@ GitHub Actions runs a focused Android test/build workflow for relevant changes. 
 
 ## Privacy and offline operation
 
-The application requests no network permission and stores user-entered trip information, packing progress, preferences and expenses in a local SQLite database. Existing SharedPreferences data is migrated when the database is first created. Users can explicitly export or import a versioned JSON backup using Android's document picker integration (the backend APIs are implemented; the settings UI is part of the subsequent UI/UX phase). Imports are validated before replacement and applied transactionally. Android automatic backup is disabled in the application manifest. No account, analytics SDK, advertising SDK or paid backend is part of the V1 foundation.
+The application requests no network permission and stores user-entered trip information, packing progress, preferences, expenses and structured travel records in a local SQLite database. Existing SharedPreferences data is migrated on first database creation; existing schema version 1 installations receive a data-preserving version 2 migration. Users can explicitly export or import a versioned JSON backup using Android document locations (backend APIs are implemented; settings UI integration is part of the subsequent Google AI Studio phase). Imports validate records and relationships before a transactional replacement. Version 1 backups remain importable. The current JSON backup is not encrypted, so users should save it only to a trusted location; backup encryption remains a security-hardening gate. Android automatic backup is disabled. No account, analytics SDK, advertising SDK or paid backend is part of the V1 foundation.
+
+See [Offline Data Contract](docs/OFFLINE-DATA-CONTRACT.md) for the schema, record ownership, validation and portability rules.
 
 ## Legacy source preservation
 
