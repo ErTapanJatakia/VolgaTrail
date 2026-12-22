@@ -259,4 +259,51 @@ class BackupValidationTest {
         ))
     }
 
+
+    @Test
+    fun plaintextBackupPreservesUninitialisedPackingState() {
+        assertFalse(store.hasSavedPackingList())
+        val output = java.io.ByteArrayOutputStream()
+        store.exportTo(output)
+
+        context.deleteDatabase("volgatrail.db")
+        val restored = LocalTripStore(context)
+        restored.importFrom(java.io.ByteArrayInputStream(output.toByteArray()))
+
+        assertFalse(restored.hasSavedPackingList())
+        assertTrue(restored.loadPacking().isEmpty())
+    }
+
+    @Test
+    fun plaintextBackupPreservesExplicitlyInitialisedEmptyPackingState() {
+        store.savePacking(emptyList())
+        assertTrue(store.hasSavedPackingList())
+        val output = java.io.ByteArrayOutputStream()
+        store.exportTo(output)
+
+        context.deleteDatabase("volgatrail.db")
+        val restored = LocalTripStore(context)
+        restored.importFrom(java.io.ByteArrayInputStream(output.toByteArray()))
+
+        assertTrue(restored.hasSavedPackingList())
+        assertTrue(restored.loadPacking().isEmpty())
+    }
+
+    @Test
+    fun encryptedMalformedUtf8IsRejectedWithoutReplacingExistingData() {
+        store.saveTrips(listOf(Trip(1201L, "Keep encrypted target", "Moscow", "", "", "")))
+        val password = "volga-backup-password".toCharArray()
+        val encrypted = BackupEncryption.encrypt(byteArrayOf(0xC3.toByte(), 0x28), password)
+        try {
+            store.importEncryptedFrom(java.io.ByteArrayInputStream(encrypted), password)
+            throw AssertionError("Malformed UTF-8 inside an authenticated backup must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Strict UTF-8 decoding must reject before JSON parsing or database replacement.
+        } finally {
+            encrypted.fill(0)
+            password.fill('\\u0000')
+        }
+        assertEquals("Keep encrypted target", store.loadTrips().single().name)
+    }
+
 }
