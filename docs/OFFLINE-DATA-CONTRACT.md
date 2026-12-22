@@ -6,7 +6,7 @@
 - The app does not need an account, network connection, remote API, or synchronisation service.
 - Backup and restore are explicit user actions against a document URI selected through Android's Storage Access Framework.
 - Android automatic backup is disabled. A backup exists only where the user deliberately saves it.
-- This release's JSON backup is **not encrypted**. Users should save it to a trusted location and avoid sharing it publicly. Encryption and integrity protection for portable backups remain a security-hardening item.
+- This release's JSON backup is **not encrypted**. Users should save it to a trusted location and avoid sharing it publicly. A SHA-256 payload checksum detects accidental corruption or incomplete edits, but it is not encryption and does not authenticate the backup against deliberate tampering.
 
 ## Record ownership
 
@@ -19,6 +19,7 @@ Travel-document records are metadata only. Do not store passport numbers, identi
 - Format identifier: `volgatrail-backup`
 - Current schema version: `2`
 - Character encoding: UTF-8 JSON
+- New exports include a SHA-256 checksum over the payload; import verifies it when present. Older backups without a checksum remain importable.
 - Import size limit: 10 MiB
 - Schema version 1 backups remain importable; records introduced in version 2 are treated as empty when absent.
 - Import validates the complete dataset before it opens the replacement transaction.
