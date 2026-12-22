@@ -999,63 +999,65 @@ private class VolgaTrailDatabase(context: Context) :
     }
 
     private fun migrateLegacyPreferences(db: SQLiteDatabase) {
+        // Migration is deliberately fail-closed: malformed legacy data must abort
+        // database creation rather than silently dropping one or more categories.
+        // SQLiteOpenHelper wraps onCreate in a transaction, so a failed migration
+        // leaves the database eligible for a clean retry after the source is fixed.
         val legacy = legacyPreferences
-        val trips = runCatching { legacy.getString("trips", "[]") }.getOrDefault("[]")
-        val expenses = runCatching { legacy.getString("expenses", "[]") }.getOrDefault("[]")
-        val packing = runCatching { legacy.getString("packing", "[]") }.getOrDefault("[]")
-        val english = runCatching { legacy.getBoolean("english", false) }.getOrDefault(false)
+        val trips = legacy.getString("trips", "[]") ?: "[]"
+        val expenses = legacy.getString("expenses", "[]") ?: "[]"
+        val packing = legacy.getString("packing", "[]") ?: "[]"
+        val english = legacy.getBoolean("english", false)
 
-        runCatching {
-            val array = JSONArray(trips)
-            for (index in 0 until array.length()) {
-                val item = array.getJSONObject(index)
-                db.insertOrThrow(
-                    "trips", null,
-                    ContentValues().apply {
-                        put("id", item.getLong("id")); put("name", item.getString("name"))
-                        put("destination", item.getString("destination")); put("start_date", item.optString("start"))
-                        put("end_date", item.optString("end")); put("notes", item.optString("notes"))
-                    }
-                )
-                val stops = item.optJSONArray("stops") ?: JSONArray()
-                for (stopIndex in 0 until stops.length()) {
-                    db.insertOrThrow(
-                        "itinerary_stops", null,
-                        ContentValues().apply {
-                            put("trip_id", item.getLong("id")); put("position", stopIndex)
-                            put("stop", stops.getString(stopIndex))
-                        }
-                    )
+        val tripArray = JSONArray(trips)
+        for (index in 0 until tripArray.length()) {
+            val item = tripArray.getJSONObject(index)
+            val tripId = item.getLong("id")
+            db.insertOrThrow(
+                "trips", null,
+                ContentValues().apply {
+                    put("id", tripId); put("name", item.getString("name"))
+                    put("destination", item.getString("destination")); put("start_date", item.optString("start"))
+                    put("end_date", item.optString("end")); put("notes", item.optString("notes"))
                 }
-            }
-        }
-        runCatching {
-            val array = JSONArray(expenses)
-            for (index in 0 until array.length()) {
-                val item = array.getJSONObject(index)
+            )
+            val stops = item.optJSONArray("stops") ?: JSONArray()
+            for (stopIndex in 0 until stops.length()) {
                 db.insertOrThrow(
-                    "expenses", null,
+                    "itinerary_stops", null,
                     ContentValues().apply {
-                        put("id", item.getLong("id")); put("title", item.getString("title"))
-                        put("amount", item.getDouble("amount"))
-                        if (item.has("tripId") && !item.isNull("tripId")) put("trip_id", item.getLong("tripId"))
+                        put("trip_id", tripId); put("position", stopIndex)
+                        put("stop", stops.getString(stopIndex))
                     }
                 )
             }
         }
-        runCatching {
-            val array = JSONArray(packing)
-            for (index in 0 until array.length()) {
-                val item = array.getJSONObject(index)
-                db.insertOrThrow(
-                    "packing_items", null,
-                    ContentValues().apply {
-                        put("id", item.getLong("id")); put("label", item.getString("label"))
-                        put("packed", if (item.getBoolean("packed")) 1 else 0)
-                    }
-                )
-            }
+
+        val expenseArray = JSONArray(expenses)
+        for (index in 0 until expenseArray.length()) {
+            val item = expenseArray.getJSONObject(index)
+            db.insertOrThrow(
+                "expenses", null,
+                ContentValues().apply {
+                    put("id", item.getLong("id")); put("title", item.getString("title"))
+                    put("amount", item.getDouble("amount"))
+                    if (item.has("tripId") && !item.isNull("tripId")) put("trip_id", item.getLong("tripId"))
+                }
+            )
         }
+
+        val packingArray = JSONArray(packing)
+        for (index in 0 until packingArray.length()) {
+            val item = packingArray.getJSONObject(index)
+            db.insertOrThrow(
+                "packing_items", null,
+                ContentValues().apply {
+                    put("id", item.getLong("id")); put("label", item.getString("label"))
+                    put("packed", if (item.getBoolean("packed")) 1 else 0)
+                }
+            )
+        }
+
         db.insertOrThrow(
             "app_preferences", null,
             ContentValues().apply { put("key", "english"); put("value", english.toString()) }
