@@ -198,6 +198,19 @@ class BackupValidationTest {
         ))
     }
     @Test
+    fun malformedBackupMetadataAndPreferenceTypesAreRejectedWithoutReplacement() {
+        assertRejectedWithoutReplacement(backup().replace("\\"schemaVersion\\":2", "\\"schemaVersion\\":\\"2\\""))
+        assertRejectedWithoutReplacement(backup().replace("\\"schemaVersion\\":2", "\\"schemaVersion\\":2.5"))
+        assertRejectedWithoutReplacement(backup().replace("\\"format\\":\\"volgatrail-backup\\"", "\\"format\\":2"))
+        assertRejectedWithoutReplacement(
+            backup().replace("\\"schemaVersion\\":2", "\\"schemaVersion\\":2,\\"preferences\\":{\\"english\\":\\"true\\"}")
+        )
+        assertRejectedWithoutReplacement(
+            backup().replace("\\"schemaVersion\\":2", "\\"schemaVersion\\":2,\\"preferences\\":{\\"packingInitialized\\":1}")
+        )
+    }
+
+    @Test
     fun unsupportedBackupSchemaIsRejectedWithoutReplacement() {
         assertRejectedWithoutReplacement(
             backup().replace("\"schemaVersion\":2", "\"schemaVersion\":99")
