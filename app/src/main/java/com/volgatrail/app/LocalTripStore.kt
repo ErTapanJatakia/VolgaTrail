@@ -590,10 +590,10 @@ class LocalTripStore(context: Context) {
         try {
             db.delete("expenses", null, null)
             db.delete("itinerary_stops", null, null)
-            db.delete("trips", null, null)
-            db.delete("packing_items", null, null)
             listOf("itinerary_events", "travel_segments", "accommodations", "travel_documents", "emergency_contacts", "trip_budgets")
                 .forEach { db.delete(it, null, null) }
+            db.delete("trips", null, null)
+            db.delete("packing_items", null, null)
 
             trips.forEach { trip ->
                 db.insertOrThrow(
@@ -655,7 +655,7 @@ class LocalTripStore(context: Context) {
                 put("id", item.id); put("trip_id", item.tripId); put("currency_code", item.currencyCode)
                 put("planned_amount", item.plannedAmount)
             }) }
-                        listOf("english" to english.toString(), "packing_initialized" to "true").forEach { (key, value) ->
+            listOf("english" to english.toString(), "packing_initialized" to "true").forEach { (key, value) ->
                 db.insertWithOnConflict(
                     "app_preferences", null,
                     ContentValues().apply { put("key", key); put("value", value) },
