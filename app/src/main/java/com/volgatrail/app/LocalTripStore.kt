@@ -413,7 +413,15 @@ class LocalTripStore(context: Context) {
     fun saveTripBudget(budget: TripBudget) {
         requireTripIds(listOf(budget.tripId))
         require(budget.validationError() == null) { budget.validationError() ?: "Invalid budget" }
-        helper.writableDatabase.insertWithOnConflict("trip_budgets", null, ContentValues().apply {
+        val db = helper.writableDatabase
+        val existingTripForId = db.rawQuery(
+            "SELECT trip_id FROM trip_budgets WHERE id = ?",
+            arrayOf(budget.id.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        require(existingTripForId == null || existingTripForId == budget.tripId) {
+            "Budget ID is already assigned to another trip"
+        }
+        db.insertWithOnConflict("trip_budgets", null, ContentValues().apply {
             put("id", budget.id); put("trip_id", budget.tripId); put("currency_code", budget.currencyCode)
             put("planned_amount", budget.plannedAmount)
         }, SQLiteDatabase.CONFLICT_REPLACE)
@@ -641,7 +649,9 @@ class LocalTripStore(context: Context) {
         trips.forEach { trip ->
             require(trip.id > 0 && TripDraft(
                 trip.name, trip.destination, trip.startDate, trip.endDate, trip.notes, trip.itineraryStops
-            ).validationError() == null) { "Backup contains an invalid trip" }
+            ).validationError() == null && trip.itineraryStops.none { it.isBlank() }) {
+                "Backup contains an invalid trip or blank itinerary stop"
+            }
         }
 
         val expensesJson = root.getJSONArray("expenses")
