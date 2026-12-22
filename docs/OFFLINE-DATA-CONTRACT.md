@@ -10,6 +10,10 @@
 - The current Storage Access Framework JSON export remains **plaintext** and includes personal travel details. Users should save it to a trusted location and avoid sharing it publicly. A SHA-256 payload checksum detects accidental corruption or incomplete edits, but it is not encryption and does not authenticate the backup against deliberate tampering.
 - An optional password-protected backup path is now integrated at the storage layer through `exportEncryptedTo` and `importEncryptedFrom`, including stream overloads suitable for Storage Access Framework adapters. The existing plaintext JSON `exportTo`/`importFrom` path remains available for compatibility and is not password-protected. The UI must clearly distinguish the two choices.
 
+## At-rest data protection boundary
+
+The SQLite database is stored in the Android app-private sandbox, and Android automatic backup is disabled. **The database itself is not application-level encrypted at rest.** Device-level file encryption and the Android app sandbox provide platform protections, but they are not a substitute for database encryption against a compromised or unlocked device. Password-protected export encrypts only the exported backup; it does not encrypt the live SQLite database. Do not store passport numbers, identity-document scans, payment-card data, account credentials or other high-impact secrets in VolgaTrail records. Users should protect the device with a secure screen lock and keep exported backups in trusted storage.
+
 ## Record ownership
 
 Every itinerary event, transport segment, accommodation, travel-document metadata record, emergency contact and trip budget belongs to one trip. Deleting a trip cascades deletion of those trip-owned records. Existing expenses are deliberately retained but detached from the deleted trip.
@@ -42,6 +46,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 - Monetary amounts must be finite and positive.
 - Trip references must resolve to a trip in the same imported dataset.
 - Record IDs must be positive and unique within their record type.
+- List queries use stable ID tie-breakers where user-visible ordering fields can be equal, so repeated loads do not depend on SQLite's incidental row order.
 - Currency codes use three uppercase letters.
 
 ## Migration
