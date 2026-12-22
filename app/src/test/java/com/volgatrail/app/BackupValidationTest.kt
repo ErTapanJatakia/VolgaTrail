@@ -381,4 +381,32 @@ class BackupValidationTest {
         assertTrue(encryptedOutput.toByteArray().contentEquals(byteArrayOf(4, 5, 6)))
     }
 
+    @Test
+    fun restoredDatabasePassesSqliteIntegrityAndForeignKeyChecks() {
+        val payload = backup(
+            expenses = """[{"id":3,"title":"Train","amount":1200.0,"tripId":2}]""",
+            itinerary = """[{"id":4,"tripId":2,"title":"Museum","date":"2027-05-02"}]""",
+            segments = """[{"id":5,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan"}]""",
+            stays = """[{"id":6,"tripId":2,"name":"Hotel"}]""",
+            documents = """[{"id":7,"tripId":2,"title":"Ticket"}]""",
+            contacts = """[{"id":8,"tripId":2,"name":"Host","phone":"+79990000000"}]""",
+            budgets = """[{"id":9,"tripId":2,"currencyCode":"RUB","plannedAmount":5000.0}]"""
+        )
+        store.importBackupTextForTest(payload)
+
+        // Initialise SQLiteOpenHelper before opening the raw database for PRAGMA checks.
+        store.loadTrips()
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("ok", cursor.getString(0).lowercase())
+            }
+            db.rawQuery("PRAGMA foreign_key_check", null).use { cursor ->
+                assertFalse("Restored data must not contain orphaned foreign keys", cursor.moveToFirst())
+            }
+        } finally {
+            db.close()
+        }
+    }
 }
