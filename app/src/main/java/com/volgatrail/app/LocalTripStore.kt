@@ -982,6 +982,33 @@ private class VolgaTrailDatabase(context: Context) :
         db.execSQL("CREATE TABLE app_preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
         createTravelTables(db)
         migrateLegacyPreferences(db)
+        // The marker is committed in the same SQLite transaction as the migrated rows.
+        db.insertOrThrow(
+            "app_preferences", null,
+            ContentValues().apply {
+                put("key", "legacy_preferences_migrated")
+                put("value", "true")
+            }
+        )
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        // SQLiteOpenHelper calls onOpen only after onCreate/onUpgrade has committed.
+        // Retire the old source only after the new database is durable; if this
+        // preference commit fails, the source remains available for a safe retry.
+        val migrationComplete = db.rawQuery(
+            "SELECT value FROM app_preferences WHERE key = ?",
+            arrayOf("legacy_preferences_migrated")
+        ).use { cursor -> cursor.moveToFirst() && cursor.getString(0) == "true" }
+        if (migrationComplete) {
+            legacyPreferences.edit()
+                .remove("trips")
+                .remove("expenses")
+                .remove("packing")
+                .remove("english")
+                .commit()
+        }
     }
 
 
