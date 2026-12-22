@@ -47,7 +47,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 - Monetary amounts must be finite and positive.
 - Trip references must resolve to a trip in the same imported dataset.
 - Record IDs must be positive and unique within their record type.
-- List queries use stable ID tie-breakers where user-visible ordering fields can be equal; transport segments are ordered by position and then ID, so repeated loads do not depend on SQLite's incidental row order.
+- List queries use stable ID tie-breakers where user-visible ordering fields can be equal; transport segments are ordered by position and then ID, so repeated loads do not depend on SQLite's incidental row order. Trip-scoped query indexes cover itinerary date/time, transport position, document expiry, accommodation check-in and emergency-contact name ordering.
 - Currency codes must be recognised by the Android runtime's ISO 4217 currency catalogue, in addition to matching the three-letter uppercase syntax; unknown codes such as `ZZZ` are rejected by domain validation and the `LocalTripStore` save/import boundaries. A budget in a backup must include an explicit `currencyCode`; import never guesses a default currency for a missing field.
 
 ## Migration
@@ -67,7 +67,7 @@ The backend is considered ready for the UI integration phase only after the foll
 - [ ] Debug APK assembles and is retained as a CI artifact for inspection.
 - [ ] Offline-boundary verification passes against both the source and merged Android manifests.
 - [ ] SQLite integrity and foreign-key checks pass after a representative full-category restore.
-- [ ] Version 1 database migration and version 1 backup compatibility remain covered by regression tests.
+- [ ] Version 1-to-3 and version 2-to-3 database migrations, plus version 1 backup compatibility, remain covered by regression tests.
 - [ ] Plaintext and password-protected exports preserve every supported record category and local preferences.
 - [ ] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads leave existing local data unchanged.
 - [ ] No UI integration, merge, signing, store upload or publication is implied by backend acceptance; those are separate project gates.
