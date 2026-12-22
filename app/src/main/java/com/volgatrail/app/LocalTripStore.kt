@@ -464,6 +464,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
             "travel_documents" to "length(CAST(title AS BLOB)) + length(CAST(document_type AS BLOB)) + length(CAST(issuer AS BLOB)) + length(CAST(expiry_date AS BLOB)) + length(CAST(reminder_notes AS BLOB))",
             "emergency_contacts" to "length(CAST(name AS BLOB)) + length(CAST(relationship AS BLOB)) + length(CAST(phone AS BLOB)) + length(CAST(notes AS BLOB))"
         )
+        var totalTextBytes = 0L
         rowTextExpressions.forEach { (table, expression) ->
             val largestRowBytes = db.rawQuery(
                 "SELECT COALESCE(MAX($expression), 0) FROM $table", null
@@ -471,6 +472,15 @@ class LocalTripStore(context: Context) : AutoCloseable {
             require(largestRowBytes <= maxSafeRowBytes) {
                 "A backup record is too large to safely export (10 MB safety limit)"
             }
+            // The aggregate UTF-8 payload is a lower bound for the final JSON size.
+            // Reject a definitely oversized database before materialising its rows.
+            val tableTextBytes = db.rawQuery(
+                "SELECT COALESCE(SUM($expression), 0) FROM $table", null
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+            require(tableTextBytes <= MAX_BACKUP_BYTES.toLong() - totalTextBytes) {
+                "Backup exceeds the 10 MB safety limit"
+            }
+            totalTextBytes += tableTextBytes
         }
     }
 

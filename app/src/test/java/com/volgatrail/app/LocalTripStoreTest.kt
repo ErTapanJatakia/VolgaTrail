@@ -92,6 +92,26 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun aggregateOversizedBackupIsRejectedBeforeRowsAreMaterialisedOrOutputIsOpened() {
+        val oversizedNotes = "x".repeat(1_100_000)
+        store.saveTrips((1L..10L).map { id ->
+            Trip(id, "Trip $id", "Destination", "", "", oversizedNotes)
+        })
+        val destination = java.io.ByteArrayOutputStream().apply {
+            write("existing destination".toByteArray(Charsets.UTF_8))
+        }
+
+        try {
+            store.exportTo(destination)
+            throw AssertionError("Aggregate text larger than the backup limit must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // SQL preflight rejects the aggregate before loading large records or writing output.
+        }
+
+        assertEquals("existing destination", destination.toString("UTF-8"))
+    }
+
+    @Test
     fun backupDigestIsStableAndDetectsPayloadChanges() {
         val original = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[]}"""
         val changed = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[{"id":1}]}"""
