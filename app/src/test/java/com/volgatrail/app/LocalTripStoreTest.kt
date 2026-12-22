@@ -36,6 +36,59 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun tripOwnedTablesDeclareCascadeForeignKeysAndQueryIndexes() {
+        // Opening the database forces the current schema to be created or migrated.
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            val ownedTables = listOf(
+                "itinerary_events", "travel_segments", "accommodations",
+                "travel_documents", "emergency_contacts", "trip_budgets"
+            )
+            ownedTables.forEach { table ->
+                val hasCascadeTripForeignKey = db.rawQuery("PRAGMA foreign_key_list($table)", null).use { cursor ->
+                    var found = false
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(cursor.getColumnIndexOrThrow("table")) == "trips" &&
+                            cursor.getString(cursor.getColumnIndexOrThrow("on_delete")).equals("CASCADE", true)
+                        ) found = true
+                    }
+                    found
+                }
+                assertTrue("$table must cascade when its owning trip is deleted", hasCascadeTripForeignKey)
+            }
+
+            val expectedIndexes = mapOf(
+                "itinerary_events" to "idx_itinerary_trip_date",
+                "travel_segments" to "idx_transport_trip_position",
+                "travel_documents" to "idx_documents_trip_expiry"
+            )
+            expectedIndexes.forEach { (table, expectedIndex) ->
+                val exists = db.rawQuery("PRAGMA index_list($table)", null).use { cursor ->
+                    var found = false
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(cursor.getColumnIndexOrThrow("name")) == expectedIndex) found = true
+                    }
+                    found
+                }
+                assertTrue("Expected query index $expectedIndex on $table", exists)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun transportOrderingUsesIdAsStableTieBreakerForEqualPositions() {
+        store.saveTrips(listOf(Trip(990L, "Ordering", "Kazan", "", "", "")))
+        store.saveTravelSegments(990L, listOf(
+            TravelSegment(992L, 990L, TravelSegmentType.BUS, origin = "B", destination = "C", position = 1),
+            TravelSegment(991L, 990L, TravelSegmentType.TRAIN, origin = "A", destination = "B", position = 1)
+        ))
+
+        assertEquals(listOf(991L, 992L), store.loadTravelSegments(990L).map { it.id })
+    }
+
+    @Test
     fun backupDigestIsStableAndDetectsPayloadChanges() {
         val original = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[]}"""
         val changed = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[{"id":1}]}"""
