@@ -849,7 +849,10 @@ class LocalTripStore(context: Context) : AutoCloseable {
             "Backup contains invalid travel planning data"
         }
 
-        val preferences = if (root.has("preferences")) {\n            require(!root.isNull("preferences")) { "Backup preferences must be a JSON object" }\n            root.getJSONObject("preferences")\n        } else null
+        val preferences = if (root.has("preferences")) {
+            require(!root.isNull("preferences")) { "Backup preferences must be a JSON object" }
+            root.getJSONObject("preferences")
+        } else null
         val english = preferences?.optBoolean("english", false) ?: false
         // Older backups did not record this UI state; preserve historical restore behaviour.
         val packingInitialized = preferences?.optBoolean("packingInitialized", true) ?: true
