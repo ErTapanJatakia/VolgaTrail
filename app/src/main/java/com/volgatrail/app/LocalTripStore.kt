@@ -125,7 +125,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
 
     private fun loadStops(tripId: Long): List<String> =
         helper.readableDatabase.rawQuery(
-            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position, id",
+            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
