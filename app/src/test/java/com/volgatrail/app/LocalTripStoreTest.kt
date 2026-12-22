@@ -193,4 +193,71 @@ class LocalTripStoreTest {
         assertTrue(store.loadExpenses().isEmpty())
     }
 
+
+    @Test
+    fun encryptedBackupRoundTripsEveryTravelRecordCategory() {
+        store.saveTrips(listOf(Trip(501L, "Full backup", "Kazan", "2027-05-01", "2027-05-03", "notes", listOf("Kremlin"))))
+        store.saveExpenses(listOf(Expense(502L, "Train", 1200.0, 501L)))
+        store.savePacking(listOf(PackingItem(503L, "Passport", true)))
+        store.saveItinerary(501L, listOf(ItineraryEvent(504L, 501L, "Museum", "2027-05-02")))
+        store.saveTravelSegments(501L, listOf(TravelSegment(505L, 501L, TravelSegmentType.TRAIN, "Rail", "Moscow", "Kazan")))
+        store.saveAccommodations(501L, listOf(Accommodation(506L, 501L, "Hotel", "Centre")))
+        store.saveTravelDocuments(501L, listOf(TravelDocument(507L, 501L, "Ticket", "Rail")))
+        store.saveEmergencyContacts(501L, listOf(EmergencyContact(508L, 501L, "Host", "Local", "+79990000000")))
+        store.saveTripBudget(TripBudget(509L, 501L, "RUB", 5000.0))
+        store.saveEnglish(true)
+
+        val encrypted = java.io.ByteArrayOutputStream()
+        store.exportEncryptedTo(encrypted, "volga-backup-password".toCharArray())
+        context.deleteDatabase("volgatrail.db")
+        val restored = LocalTripStore(context)
+        val result = restored.importEncryptedFrom(
+            java.io.ByteArrayInputStream(encrypted.toByteArray()), "volga-backup-password".toCharArray()
+        )
+
+        assertEquals(1, result.tripsImported)
+        assertEquals(1, result.expensesImported)
+        assertEquals(1, result.packingItemsImported)
+        assertEquals(1, result.itineraryEventsImported)
+        assertEquals(1, result.travelSegmentsImported)
+        assertEquals(1, result.accommodationsImported)
+        assertEquals(1, result.travelDocumentsImported)
+        assertEquals(1, result.emergencyContactsImported)
+        assertEquals(1, result.budgetsImported)
+        assertEquals("Kazan", restored.loadTrips().single().destination)
+        assertEquals("Museum", restored.loadItinerary(501L).single().title)
+        assertEquals("Hotel", restored.loadAccommodations(501L).single().name)
+        assertEquals(5000.0, restored.loadTripBudget(501L)?.plannedAmount ?: 0.0, 0.001)
+        assertTrue(restored.loadEnglish())
+    }
+
+    @Test
+    fun failedEncryptedRestoreLeavesExistingLocalDataUntouched() {
+        store.saveTrips(listOf(Trip(601L, "Keep this trip", "Sochi", "", "", "")))
+        val encrypted = java.io.ByteArrayOutputStream()
+        store.exportEncryptedTo(encrypted, "correct-backup-password".toCharArray())
+
+        try {
+            store.importEncryptedFrom(
+                java.io.ByteArrayInputStream(encrypted.toByteArray()), "wrong-backup-password".toCharArray()
+            )
+            throw AssertionError("Wrong password must not restore data")
+        } catch (_: javax.crypto.AEADBadTagException) {
+            // Authentication fails before parsing or database writes.
+        }
+        assertEquals("Keep this trip", store.loadTrips().single().name)
+    }
+
+    @Test
+    fun malformedPlaintextBackupIsRejectedWithoutChangingExistingData() {
+        store.saveTrips(listOf(Trip(701L, "Keep", "Moscow", "", "", "")))
+        try {
+            store.importBackupTextForTest("{not-json")
+            throw AssertionError("Malformed JSON must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+        assertEquals("Keep", store.loadTrips().single().name)
+    }
+
 }
