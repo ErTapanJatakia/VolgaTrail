@@ -340,4 +340,24 @@ class LocalTripStoreTest {
         assertTrue(store.loadPacking().isEmpty())
     }
 
+
+    @Test
+    fun budgetIdCannotReplaceAnotherTripsBudget() {
+        store.saveTrips(listOf(
+            Trip(1101L, "Trip one", "Moscow", "", "", ""),
+            Trip(1102L, "Trip two", "Kazan", "", "", "")
+        ))
+        store.saveTripBudget(TripBudget(1103L, 1101L, "RUB", 5000.0))
+
+        try {
+            store.saveTripBudget(TripBudget(1103L, 1102L, "RUB", 9000.0))
+            throw AssertionError("A budget ID owned by another trip must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: do not let REPLACE silently delete another trip's budget.
+        }
+
+        assertEquals(5000.0, store.loadTripBudget(1101L)!!.plannedAmount, 0.001)
+        assertTrue(store.loadTripBudget(1102L) == null)
+    }
+
 }
