@@ -209,30 +209,32 @@ class BackupValidationTest {
         store.close()
         context.deleteDatabase("volgatrail.db")
         val restored = LocalTripStore(context)
-        val result = try {
-            restored.importFrom(java.io.ByteArrayInputStream(exported.toByteArray()))
+        try {
+            val result = restored.importFrom(java.io.ByteArrayInputStream(exported.toByteArray()))
+            } finally {
+                restored.close()
+            }
+            assertEquals(1, result.tripsImported)
+            assertEquals(1, result.expensesImported)
+            assertEquals(1, result.packingItemsImported)
+            assertEquals(1, result.itineraryEventsImported)
+            assertEquals(1, result.travelSegmentsImported)
+            assertEquals(1, result.accommodationsImported)
+            assertEquals(1, result.travelDocumentsImported)
+            assertEquals(1, result.emergencyContactsImported)
+            assertEquals(1, result.budgetsImported)
+            assertEquals("Plaintext round trip", restored.loadTrips().single().name)
+            assertEquals(listOf("Kremlin"), restored.loadTrips().single().itineraryStops)
+            assertEquals("Museum", restored.loadItinerary(1001L).single().title)
+            assertEquals("Hotel", restored.loadAccommodations(1001L).single().name)
+            assertEquals("Ticket", restored.loadTravelDocuments(1001L).single().title)
+            assertEquals("+79990000000", restored.loadEmergencyContacts(1001L).single().phone)
+            assertEquals(5000.0, restored.loadTripBudget(1001L)!!.plannedAmount, 0.001)
+            assertTrue(restored.loadEnglish())
+            assertTrue(restored.hasSavedPackingList())
         } finally {
             restored.close()
         }
-
-        assertEquals(1, result.tripsImported)
-        assertEquals(1, result.expensesImported)
-        assertEquals(1, result.packingItemsImported)
-        assertEquals(1, result.itineraryEventsImported)
-        assertEquals(1, result.travelSegmentsImported)
-        assertEquals(1, result.accommodationsImported)
-        assertEquals(1, result.travelDocumentsImported)
-        assertEquals(1, result.emergencyContactsImported)
-        assertEquals(1, result.budgetsImported)
-        assertEquals("Plaintext round trip", restored.loadTrips().single().name)
-        assertEquals(listOf("Kremlin"), restored.loadTrips().single().itineraryStops)
-        assertEquals("Museum", restored.loadItinerary(1001L).single().title)
-        assertEquals("Hotel", restored.loadAccommodations(1001L).single().name)
-        assertEquals("Ticket", restored.loadTravelDocuments(1001L).single().title)
-        assertEquals("+79990000000", restored.loadEmergencyContacts(1001L).single().phone)
-        assertEquals(5000.0, restored.loadTripBudget(1001L)!!.plannedAmount, 0.001)
-        assertTrue(restored.loadEnglish())
-        assertTrue(restored.hasSavedPackingList())
     }
 
     @Test
