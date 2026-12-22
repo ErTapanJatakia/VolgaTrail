@@ -46,7 +46,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 - Monetary amounts must be finite and positive.
 - Trip references must resolve to a trip in the same imported dataset.
 - Record IDs must be positive and unique within their record type.
-- List queries use stable ID tie-breakers where user-visible ordering fields can be equal, so repeated loads do not depend on SQLite's incidental row order.
+- List queries use stable ID tie-breakers where user-visible ordering fields can be equal; transport segments are ordered by position and then ID, so repeated loads do not depend on SQLite's incidental row order.
 - Currency codes use three uppercase letters.
 
 ## Migration
