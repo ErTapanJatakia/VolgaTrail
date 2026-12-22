@@ -553,7 +553,7 @@ class LocalTripStore(context: Context) {
 }
 
 private class VolgaTrailDatabase(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "volgatrail.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "volgatrail.db", null, 2) {
 
     private val legacyPreferences = context.applicationContext.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
 
@@ -594,7 +594,52 @@ private class VolgaTrailDatabase(context: Context) :
             )""".trimIndent()
         )
         db.execSQL("CREATE TABLE app_preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        createTravelTables(db)
         migrateLegacyPreferences(db)
+    }
+
+
+    private fun createTravelTables(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS itinerary_events (
+            id INTEGER PRIMARY KEY NOT NULL, trip_id INTEGER NOT NULL, title TEXT NOT NULL,
+            date TEXT NOT NULL, start_time TEXT NOT NULL DEFAULT '', end_time TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', position INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+        )""".trimIndent())
+        db.execSQL("""CREATE TABLE IF NOT EXISTS travel_segments (
+            id INTEGER PRIMARY KEY NOT NULL, trip_id INTEGER NOT NULL, type TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT '', origin TEXT NOT NULL, destination TEXT NOT NULL,
+            departure_at TEXT NOT NULL DEFAULT '', arrival_at TEXT NOT NULL DEFAULT '',
+            booking_reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', position INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+        )""".trimIndent())
+        db.execSQL("""CREATE TABLE IF NOT EXISTS accommodations (
+            id INTEGER PRIMARY KEY NOT NULL, trip_id INTEGER NOT NULL, name TEXT NOT NULL,
+            address TEXT NOT NULL DEFAULT '', check_in_date TEXT NOT NULL DEFAULT '',
+            check_out_date TEXT NOT NULL DEFAULT '', booking_reference TEXT NOT NULL DEFAULT '',
+            contact TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+        )""".trimIndent())
+        db.execSQL("""CREATE TABLE IF NOT EXISTS travel_documents (
+            id INTEGER PRIMARY KEY NOT NULL, trip_id INTEGER NOT NULL, title TEXT NOT NULL,
+            document_type TEXT NOT NULL DEFAULT '', issuer TEXT NOT NULL DEFAULT '',
+            expiry_date TEXT NOT NULL DEFAULT '', reminder_notes TEXT NOT NULL DEFAULT '',
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+        )""".trimIndent())
+        db.execSQL("""CREATE TABLE IF NOT EXISTS emergency_contacts (
+            id INTEGER PRIMARY KEY NOT NULL, trip_id INTEGER NOT NULL, name TEXT NOT NULL,
+            relationship TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '',
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+        )""".trimIndent())
+        db.execSQL("""CREATE TABLE IF NOT EXISTS trip_budgets (
+            id INTEGER PRIMARY KEY NOT NULL, trip_id INTEGER NOT NULL UNIQUE,
+            currency_code TEXT NOT NULL CHECK(length(currency_code) = 3),
+            planned_amount REAL NOT NULL CHECK(planned_amount > 0),
+            FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+        )""".trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_itinerary_trip_date ON itinerary_events(trip_id, date, start_time)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_transport_trip_position ON travel_segments(trip_id, position)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_documents_trip_expiry ON travel_documents(trip_id, expiry_date)")
     }
 
     private fun migrateLegacyPreferences(db: SQLiteDatabase) {
@@ -674,6 +719,6 @@ private class VolgaTrailDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Schema changes must use explicit, data-preserving migrations.
+        if (oldVersion < 2) createTravelTables(db)
     }
 }
