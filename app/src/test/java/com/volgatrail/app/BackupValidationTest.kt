@@ -340,4 +340,28 @@ class BackupValidationTest {
         assertEquals("Keep encrypted target", store.loadTrips().single().name)
     }
 
+    @Test
+    fun oversizedSnapshotIsRejectedBeforePlaintextOrEncryptedStreamOutputChanges() {
+        store.saveTrips(listOf(
+            Trip(1301L, "Large backup", "Kazan", "", "", "x".repeat(10 * 1024 * 1024))
+        ))
+        val plaintextOutput = java.io.ByteArrayOutputStream().apply { write(byteArrayOf(7, 8, 9)) }
+        try {
+            store.exportTo(plaintextOutput)
+            throw AssertionError("Oversized plaintext backup must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // The same 10 MiB limit applies to export and import.
+        }
+        assertTrue(plaintextOutput.toByteArray().contentEquals(byteArrayOf(7, 8, 9)))
+
+        val encryptedOutput = java.io.ByteArrayOutputStream().apply { write(byteArrayOf(4, 5, 6)) }
+        try {
+            store.exportEncryptedTo(encryptedOutput, "correct-backup-password".toCharArray())
+            throw AssertionError("Oversized encrypted backup must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Reject before any output is written.
+        }
+        assertTrue(encryptedOutput.toByteArray().contentEquals(byteArrayOf(4, 5, 6)))
+    }
+
 }
