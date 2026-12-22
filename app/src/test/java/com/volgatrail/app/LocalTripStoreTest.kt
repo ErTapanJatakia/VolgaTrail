@@ -347,8 +347,7 @@ class LocalTripStoreTest {
             ))
             throw AssertionError("A failed trip write must abort the complete replacement")
         } catch (_: android.database.sqlite.SQLiteException) {
-            // Expected: the transaction restores the deleted original row and removes
-            // the earlier successful insert from this failed replacement.
+            // Expected: the transaction restores the deleted original row and removes            // the earlier successful insert from this failed replacement.
         }
 
         assertEquals(listOf(Trip(303L, "Original trip", "Sochi", "", "", "")), store.loadTrips())
@@ -660,4 +659,47 @@ class LocalTripStoreTest {
             db.close()
         }
     }
+
+    @Test
+    fun failedRestoreRollsBackEveryCategoryWhenDatabaseWriteFails() {
+        store.saveTrips(listOf(Trip(1701L, "Existing trip", "Sochi", "", "", "preserve")))
+        store.saveExpenses(listOf(Expense(1702L, "Existing expense", 750.0, 1701L)))
+        store.savePacking(listOf(PackingItem(1703L, "Existing item", true)))
+        store.saveEnglish(true)
+
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        db.execSQL(
+            "CREATE TRIGGER fail_test_restore BEFORE INSERT ON travel_segments " +
+                "BEGIN SELECT RAISE(ABORT, 'forced restore write failure'); END"
+        )
+        db.close()
+
+        val incoming = """
+            {
+              "format": "volgatrail-backup",
+              "schemaVersion": 2,
+              "preferences": {"english": false, "packingInitialized": false},
+              "trips": [{"id": 1711, "name": "Incoming trip", "destination": "Kazan",
+                         "startDate": "", "endDate": "", "notes": "", "itineraryStops": ["Station"]}],
+              "expenses": [{"id": 1712, "title": "Incoming expense", "amount": 1200.0, "tripId": 1711}],
+              "packingItems": [{"id": 1713, "label": "Incoming item", "packed": false}],
+              "travelSegments": [{"id": 1714, "tripId": 1711, "type": "TRAIN",
+                                  "origin": "Moscow", "destination": "Kazan"}]
+            }
+        """.trimIndent()
+
+        try {
+            store.importBackupTextForTest(incoming)
+            throw AssertionError("A database write failure must abort the complete restore")
+        } catch (_: android.database.sqlite.SQLiteException) {
+            // The replacement transaction must restore every pre-import table and preference.
+        }
+
+        assertEquals(listOf(Trip(1701L, "Existing trip", "Sochi", "", "", "preserve")), store.loadTrips())
+        assertEquals(listOf(Expense(1702L, "Existing expense", 750.0, 1701L)), store.loadExpenses())
+        assertEquals(listOf(PackingItem(1703L, "Existing item", true)), store.loadPacking())
+        assertTrue(store.loadEnglish())
+        assertTrue(store.loadTravelSegments(1701L).isEmpty())
+    }
+
 }
