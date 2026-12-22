@@ -130,7 +130,7 @@ class BackupEncryptionTest {
     @Test
     fun truncatedEnvelopeAndInvalidMagicAreRejected() {
         val encrypted = BackupEncryption.encrypt(byteArrayOf(1, 2, 3), "correct-password".toCharArray())
-        assertThrows(IllegalArgumentException::class.java) {
+        assertThrows(AEADBadTagException::class.java) {
             BackupEncryption.decrypt(encrypted.copyOf(encrypted.size - 1), "correct-password".toCharArray())
         }
         encrypted[0] = 'X'.code.toByte()
