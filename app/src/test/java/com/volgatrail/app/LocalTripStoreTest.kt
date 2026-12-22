@@ -451,6 +451,10 @@ class LocalTripStoreTest {
             assertEquals("Hotel", restored.loadAccommodations(501L).single().name)
             assertEquals(5000.0, restored.loadTripBudget(501L)?.plannedAmount ?: 0.0, 0.001)
             assertTrue(restored.loadEnglish())
+            val integrity = restored.verifyDatabaseIntegrity()
+            assertTrue("SQLite integrity check: ${integrity.integrityMessages}", integrity.integrityMessages == listOf("ok"))
+            assertTrue("Foreign-key violations: ${integrity.foreignKeyViolations}", integrity.foreignKeyViolations.isEmpty())
+            assertTrue(integrity.isHealthy)
         } finally {
             restored.close()
         }
