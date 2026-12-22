@@ -532,6 +532,8 @@ class LocalTripStore(context: Context) {
         }
     }
 
+    internal fun importBackupTextForTest(jsonText: String): BackupImportResult = importBackupText(jsonText)
+
     private fun importBackupText(jsonText: String): BackupImportResult {
         val root = try {
             JSONObject(jsonText)
