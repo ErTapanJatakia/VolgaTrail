@@ -251,4 +251,12 @@ class BackupValidationTest {
         assertEquals("Keep existing", store.loadTrips().single().name)
     }
 
+
+    @Test
+    fun blankTripItineraryStopsAreRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            trips = """[{"id":2,"name":"Incoming","destination":"Kazan","itineraryStops":["   "]}]"""
+        ))
+    }
+
 }
