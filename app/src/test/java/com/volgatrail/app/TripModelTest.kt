@@ -154,4 +154,34 @@ class TripModelTest {
         assertEquals(8L, updated[1].tripId)
         assertEquals(null, updated[2].tripId)
     }
+    @Test fun tripFinancialSummaryCalculatesRemainingBudgetAndUtilization() {
+        val expenses = listOf(
+            Expense(1L, "Train", 2500.0, 42L),
+            Expense(2L, "Hotel", 5000.0, 42L),
+            Expense(3L, "Coffee", 200.0, 99L)
+        )
+        val summary = tripFinancialSummary(42L, expenses, TripBudget(1L, 42L, "RUB", 10000.0))
+        assertEquals(7500.0, summary.actualExpenses, 0.001)
+        assertEquals(2500.0, summary.remainingAmount ?: 0.0, 0.001)
+        assertEquals(0.75, summary.utilizationRatio ?: 0.0, 0.001)
+        assertTrue(!summary.isOverBudget)
+    }
+
+    @Test fun tripFinancialSummaryFlagsOverspending() {
+        val summary = tripFinancialSummary(
+            42L,
+            listOf(Expense(1L, "Hotel", 12000.0, 42L)),
+            TripBudget(1L, 42L, "RUB", 10000.0)
+        )
+        assertEquals(-2000.0, summary.remainingAmount ?: 0.0, 0.001)
+        assertTrue(summary.isOverBudget)
+    }
+
+    @Test fun tripFinancialSummaryWithoutBudgetStillReportsActualSpend() {
+        val summary = tripFinancialSummary(42L, listOf(Expense(1L, "Train", 500.0, 42L)), null)
+        assertEquals(500.0, summary.actualExpenses, 0.001)
+        assertEquals(null, summary.remainingAmount)
+        assertEquals(null, summary.utilizationRatio)
+    }
+
 }
