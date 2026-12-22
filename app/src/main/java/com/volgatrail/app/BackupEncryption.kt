@@ -86,6 +86,58 @@ object BackupEncryption {
         }
     }
 
+    /**
+     * Encrypts a bounded stream into the selected output stream. The input is read fully
+     * before output is written, so an oversized source cannot leave a partial envelope.
+     */
+    @Throws(GeneralSecurityException::class, java.io.IOException::class)
+    fun encryptStream(input: java.io.InputStream, output: java.io.OutputStream, password: CharArray) {
+        val plaintext = readBounded(input, MAX_PLAINTEXT_BYTES)
+        try {
+            val envelope = encrypt(plaintext, password)
+            output.write(envelope)
+            output.flush()
+            envelope.fill(0)
+        } finally {
+            plaintext.fill(0)
+        }
+    }
+
+    /**
+     * Decrypts a bounded envelope and writes plaintext only after GCM authentication succeeds.
+     * A wrong password or modified file therefore produces no plaintext output.
+     */
+    @Throws(GeneralSecurityException::class, java.io.IOException::class)
+    fun decryptStream(input: java.io.InputStream, output: java.io.OutputStream, password: CharArray) {
+        val envelope = readBounded(input, HEADER_BYTES + MAX_PLAINTEXT_BYTES + 16)
+        try {
+            val plaintext = decrypt(envelope, password)
+            try {
+                output.write(plaintext)
+                output.flush()
+            } finally {
+                plaintext.fill(0)
+            }
+        } finally {
+            envelope.fill(0)
+        }
+    }
+
+    private fun readBounded(input: java.io.InputStream, maximum: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maximum) { "Backup file exceeds the safety limit" }
+            output.write(buffer, 0, count)
+        }
+        buffer.fill(0)
+        return output.toByteArray()
+    }
+
     private fun deriveKey(password: CharArray, salt: ByteArray, iterations: Int): SecretKeySpec {
         val spec = PBEKeySpec(password, salt, iterations, KEY_BITS)
         return try {
