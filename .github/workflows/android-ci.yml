@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "scripts/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/android-ci.yml"
@@ -43,6 +44,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Verify offline and local-data boundary
+        run: bash scripts/verify-offline-boundary.sh
       - name: Run unit tests
         run: gradle test
       - name: Assemble debug APK
