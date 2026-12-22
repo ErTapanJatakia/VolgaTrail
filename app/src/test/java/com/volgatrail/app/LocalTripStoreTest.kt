@@ -638,7 +638,7 @@ class LocalTripStoreTest {
     @Test
     fun persistedDatabasePassesSqliteIntegrityAndForeignKeyChecks() {
         store.saveTrips(listOf(
-            Trip(1601L, "Integrity trip", "Moscow", "", "", listOf("Station", "Hotel"))
+            Trip(1601L, "Integrity trip", "Moscow", "", "", "", listOf("Station", "Hotel"))
         ))
         store.saveItinerary(1601L, listOf(
             ItineraryEvent(1602L, 1601L, "Museum", "2027-07-01")
@@ -660,4 +660,4 @@ class LocalTripStoreTest {
             db.close()
         }
     }
-\n}\n
+\}
