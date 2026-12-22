@@ -396,6 +396,47 @@ class LocalTripStore(context: Context) {
                     put(JSONObject().put("id", item.id).put("label", item.label).put("packed", item.packed))
                 }
             })
+            .put("itineraryEvents", JSONArray().apply {
+                loadTrips().forEach { trip -> loadItinerary(trip.id).forEach { item ->
+                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
+                        .put("date", item.date).put("startTime", item.startTime).put("endTime", item.endTime)
+                        .put("location", item.location).put("notes", item.notes).put("position", item.position))
+                } }
+            })
+            .put("travelSegments", JSONArray().apply {
+                loadTrips().forEach { trip -> loadTravelSegments(trip.id).forEach { item ->
+                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("type", item.type.name)
+                        .put("provider", item.provider).put("origin", item.origin).put("destination", item.destination)
+                        .put("departureAt", item.departureAt).put("arrivalAt", item.arrivalAt)
+                        .put("bookingReference", item.bookingReference).put("notes", item.notes).put("position", item.position))
+                } }
+            })
+            .put("accommodations", JSONArray().apply {
+                loadTrips().forEach { trip -> loadAccommodations(trip.id).forEach { item ->
+                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
+                        .put("address", item.address).put("checkInDate", item.checkInDate).put("checkOutDate", item.checkOutDate)
+                        .put("bookingReference", item.bookingReference).put("contact", item.contact).put("notes", item.notes))
+                } }
+            })
+            .put("travelDocuments", JSONArray().apply {
+                loadTrips().forEach { trip -> loadTravelDocuments(trip.id).forEach { item ->
+                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
+                        .put("documentType", item.documentType).put("issuer", item.issuer)
+                        .put("expiryDate", item.expiryDate).put("reminderNotes", item.reminderNotes))
+                } }
+            })
+            .put("emergencyContacts", JSONArray().apply {
+                loadTrips().forEach { trip -> loadEmergencyContacts(trip.id).forEach { item ->
+                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
+                        .put("relationship", item.relationship).put("phone", item.phone).put("notes", item.notes))
+                } }
+            })
+            .put("tripBudgets", JSONArray().apply {
+                loadTrips().forEach { trip -> loadTripBudget(trip.id)?.let { item ->
+                    put(JSONObject().put("id", item.id).put("tripId", item.tripId)
+                        .put("currencyCode", item.currencyCode).put("plannedAmount", item.plannedAmount))
+                } }
+            })
 
         val output = appContext.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Unable to open the selected backup destination")
@@ -482,8 +523,51 @@ class LocalTripStore(context: Context) {
         require(packing.map { it.id }.distinct().size == packing.size) { "Backup contains duplicate packing IDs" }
         require(packing.all { it.id > 0 && it.label.isNotBlank() }) { "Backup contains an invalid packing item" }
 
+        val itinerary = root.optJSONArray("itineraryEvents").toRecords { item -> ItineraryEvent(
+            item.getLong("id"), item.getLong("tripId"), item.getString("title"), item.getString("date"),
+            item.optString("startTime"), item.optString("endTime"), item.optString("location"),
+            item.optString("notes"), item.optInt("position")
+        ) }
+        val segments = root.optJSONArray("travelSegments").toRecords { item -> TravelSegment(
+            item.getLong("id"), item.getLong("tripId"), TravelSegmentType.valueOf(item.getString("type")),
+            item.optString("provider"), item.getString("origin"), item.getString("destination"),
+            item.optString("departureAt"), item.optString("arrivalAt"), item.optString("bookingReference"),
+            item.optString("notes"), item.optInt("position")
+        ) }
+        val stays = root.optJSONArray("accommodations").toRecords { item -> Accommodation(
+            item.getLong("id"), item.getLong("tripId"), item.getString("name"), item.optString("address"),
+            item.optString("checkInDate"), item.optString("checkOutDate"), item.optString("bookingReference"),
+            item.optString("contact"), item.optString("notes")
+        ) }
+        val documents = root.optJSONArray("travelDocuments").toRecords { item -> TravelDocument(
+            item.getLong("id"), item.getLong("tripId"), item.getString("title"), item.optString("documentType"),
+            item.optString("issuer"), item.optString("expiryDate"), item.optString("reminderNotes")
+        ) }
+        val contacts = root.optJSONArray("emergencyContacts").toRecords { item -> EmergencyContact(
+            item.getLong("id"), item.getLong("tripId"), item.getString("name"), item.optString("relationship"),
+            item.getString("phone"), item.optString("notes")
+        ) }
+        val budgets = root.optJSONArray("tripBudgets").toRecords { item -> TripBudget(
+            item.getLong("id"), item.getLong("tripId"), item.optString("currencyCode", "RUB"), item.getDouble("plannedAmount")
+        ) }
+        val tripIdsForRecords = trips.map { it.id }.toSet()
+        val allRecords = itinerary.map { it.id } + segments.map { it.id } + stays.map { it.id } +
+            documents.map { it.id } + contacts.map { it.id } + budgets.map { it.id }
+        require(allRecords.all { it > 0 } && allRecords.distinct().size == allRecords.size) {
+            "Backup contains duplicate or invalid travel record IDs"
+        }
+        require((itinerary.map { it.tripId } + segments.map { it.tripId } + stays.map { it.tripId } +
+            documents.map { it.tripId } + contacts.map { it.tripId } + budgets.map { it.tripId }).all { it in tripIdsForRecords }) {
+            "Backup contains a travel record linked to a missing trip"
+        }
+        require(itinerary.all { it.validationError() == null } && segments.all { it.validationError() == null } &&
+            stays.all { it.validationError() == null } && documents.all { it.validationError() == null } &&
+            contacts.all { it.validationError() == null } && budgets.all { it.validationError() == null }) {
+            "Backup contains invalid travel planning data"
+        }
+
         val english = root.optJSONObject("preferences")?.optBoolean("english", false) ?: false
-        replaceAll(trips, expenses, packing, english)
+        replaceAll(trips, expenses, packing, itinerary, segments, stays, documents, contacts, budgets, english)
         return BackupImportResult(trips.size, expenses.size, packing.size)
     }
 
@@ -491,6 +575,12 @@ class LocalTripStore(context: Context) {
         trips: List<Trip>,
         expenses: List<Expense>,
         packing: List<PackingItem>,
+        itinerary: List<ItineraryEvent>,
+        segments: List<TravelSegment>,
+        stays: List<Accommodation>,
+        documents: List<TravelDocument>,
+        contacts: List<EmergencyContact>,
+        budgets: List<TripBudget>,
         english: Boolean
     ) {
         val db = helper.writableDatabase
@@ -500,6 +590,8 @@ class LocalTripStore(context: Context) {
             db.delete("itinerary_stops", null, null)
             db.delete("trips", null, null)
             db.delete("packing_items", null, null)
+            listOf("itinerary_events", "travel_segments", "accommodations", "travel_documents", "emergency_contacts", "trip_budgets")
+                .forEach { db.delete(it, null, null) }
 
             trips.forEach { trip ->
                 db.insertOrThrow(
@@ -533,7 +625,35 @@ class LocalTripStore(context: Context) {
                     }
                 )
             }
-            listOf("english" to english.toString(), "packing_initialized" to "true").forEach { (key, value) ->
+            itinerary.forEach { item -> db.insertOrThrow("itinerary_events", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", item.tripId); put("title", item.title); put("date", item.date)
+                put("start_time", item.startTime); put("end_time", item.endTime); put("location", item.location)
+                put("notes", item.notes); put("position", item.position)
+            }) }
+            segments.forEach { item -> db.insertOrThrow("travel_segments", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", item.tripId); put("type", item.type.name); put("provider", item.provider)
+                put("origin", item.origin); put("destination", item.destination); put("departure_at", item.departureAt)
+                put("arrival_at", item.arrivalAt); put("booking_reference", item.bookingReference)
+                put("notes", item.notes); put("position", item.position)
+            }) }
+            stays.forEach { item -> db.insertOrThrow("accommodations", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", item.tripId); put("name", item.name); put("address", item.address)
+                put("check_in_date", item.checkInDate); put("check_out_date", item.checkOutDate)
+                put("booking_reference", item.bookingReference); put("contact", item.contact); put("notes", item.notes)
+            }) }
+            documents.forEach { item -> db.insertOrThrow("travel_documents", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", item.tripId); put("title", item.title); put("document_type", item.documentType)
+                put("issuer", item.issuer); put("expiry_date", item.expiryDate); put("reminder_notes", item.reminderNotes)
+            }) }
+            contacts.forEach { item -> db.insertOrThrow("emergency_contacts", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", item.tripId); put("name", item.name); put("relationship", item.relationship)
+                put("phone", item.phone); put("notes", item.notes)
+            }) }
+            budgets.forEach { item -> db.insertOrThrow("trip_budgets", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", item.tripId); put("currency_code", item.currencyCode)
+                put("planned_amount", item.plannedAmount)
+            }) }
+                        listOf("english" to english.toString(), "packing_initialized" to "true").forEach { (key, value) ->
                 db.insertWithOnConflict(
                     "app_preferences", null,
                     ContentValues().apply { put("key", key); put("value", value) },
@@ -547,9 +667,15 @@ class LocalTripStore(context: Context) {
     }
 
     companion object {
-        private const val BACKUP_SCHEMA_VERSION = 1
+        private const val BACKUP_SCHEMA_VERSION = 2
         private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
     }
+}
+
+
+private inline fun <T> JSONArray?.toRecords(mapper: (JSONObject) -> T): List<T> {
+    if (this == null) return emptyList()
+    return (0 until length()).map { mapper(getJSONObject(it)) }
 }
 
 private class VolgaTrailDatabase(context: Context) :
