@@ -78,9 +78,12 @@ private fun readBackupUtf8(input: java.io.InputStream): String {
     }
 }
 
-class LocalTripStore(context: Context) {
+class LocalTripStore(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private val helper = VolgaTrailDatabase(appContext)
+
+    /** Close the SQLite helper when its owning component is finished with the store. */
+    override fun close() = helper.close()
 
     fun loadEnglish(): Boolean = helper.readableDatabase.rawQuery(
         "SELECT value FROM app_preferences WHERE key = ?", arrayOf("english")
