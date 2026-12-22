@@ -465,17 +465,29 @@ class LocalTripStore(context: Context) {
     /** Writes the current portable JSON snapshot to a user-selected document. */
     @Throws(IOException::class)
     fun exportTo(uri: Uri) {
+        // Build and validate the complete snapshot before opening the destination.
+        // Some document providers truncate an existing file as soon as it is opened.
+        val json = buildBackupJson().toString(2)
         val output = appContext.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Unable to open the selected backup destination")
-        output.bufferedWriter(StandardCharsets.UTF_8).use { it.write(buildBackupJson().toString(2)) }
+        output.bufferedWriter(StandardCharsets.UTF_8).use { it.write(json) }
     }
 
     /** Writes an authenticated, password-protected backup to a user-selected document. */
     @Throws(IOException::class, java.security.GeneralSecurityException::class)
     fun exportEncryptedTo(uri: Uri, password: CharArray) {
-        val output = appContext.contentResolver.openOutputStream(uri, "w")
-            ?: throw IOException("Unable to open the selected encrypted backup destination")
-        output.use { exportEncryptedTo(it, password) }
+        // Snapshot first so a database/read/serialization failure cannot truncate
+        // a previously existing user-selected destination.
+        val payload = buildBackupJson().toString().toByteArray(StandardCharsets.UTF_8)
+        try {
+            val output = appContext.contentResolver.openOutputStream(uri, "w")
+                ?: throw IOException("Unable to open the selected encrypted backup destination")
+            output.use {
+                BackupEncryption.encryptStream(java.io.ByteArrayInputStream(payload), it, password)
+            }
+        } finally {
+            payload.fill(0)
+        }
     }
 
     /** Stream overload used by document adapters and deterministic offline tests. */
