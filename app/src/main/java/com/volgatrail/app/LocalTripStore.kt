@@ -492,6 +492,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
         db.beginTransactionNonExclusive()
         try {
         ensureBackupRowsFitCursorWindow(db)
+        val trips = loadTrips()
         val root = JSONObject()
             .put("format", "volgatrail-backup")
             .put("schemaVersion", BACKUP_SCHEMA_VERSION)
@@ -501,7 +502,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
                 .put("english", loadEnglish())
                 .put("packingInitialized", hasSavedPackingList()))
             .put("trips", JSONArray().apply {
-                loadTrips().forEach { trip ->
+                trips.forEach { trip ->
                     put(
                         JSONObject()
                             .put("id", trip.id)
@@ -531,14 +532,14 @@ class LocalTripStore(context: Context) : AutoCloseable {
                 }
             })
             .put("itineraryEvents", JSONArray().apply {
-                loadTrips().forEach { trip -> loadItinerary(trip.id).forEach { item ->
+                trips.forEach { trip -> loadItinerary(trip.id).forEach { item ->
                     put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
                         .put("date", item.date).put("startTime", item.startTime).put("endTime", item.endTime)
                         .put("location", item.location).put("notes", item.notes).put("position", item.position))
                 } }
             })
             .put("travelSegments", JSONArray().apply {
-                loadTrips().forEach { trip -> loadTravelSegments(trip.id).forEach { item ->
+                trips.forEach { trip -> loadTravelSegments(trip.id).forEach { item ->
                     put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("type", item.type.name)
                         .put("provider", item.provider).put("origin", item.origin).put("destination", item.destination)
                         .put("departureAt", item.departureAt).put("arrivalAt", item.arrivalAt)
@@ -546,27 +547,27 @@ class LocalTripStore(context: Context) : AutoCloseable {
                 } }
             })
             .put("accommodations", JSONArray().apply {
-                loadTrips().forEach { trip -> loadAccommodations(trip.id).forEach { item ->
+                trips.forEach { trip -> loadAccommodations(trip.id).forEach { item ->
                     put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
                         .put("address", item.address).put("checkInDate", item.checkInDate).put("checkOutDate", item.checkOutDate)
                         .put("bookingReference", item.bookingReference).put("contact", item.contact).put("notes", item.notes))
                 } }
             })
             .put("travelDocuments", JSONArray().apply {
-                loadTrips().forEach { trip -> loadTravelDocuments(trip.id).forEach { item ->
+                trips.forEach { trip -> loadTravelDocuments(trip.id).forEach { item ->
                     put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
                         .put("documentType", item.documentType).put("issuer", item.issuer)
                         .put("expiryDate", item.expiryDate).put("reminderNotes", item.reminderNotes))
                 } }
             })
             .put("emergencyContacts", JSONArray().apply {
-                loadTrips().forEach { trip -> loadEmergencyContacts(trip.id).forEach { item ->
+                trips.forEach { trip -> loadEmergencyContacts(trip.id).forEach { item ->
                     put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
                         .put("relationship", item.relationship).put("phone", item.phone).put("notes", item.notes))
                 } }
             })
             .put("tripBudgets", JSONArray().apply {
-                loadTrips().forEach { trip -> loadTripBudget(trip.id)?.let { item ->
+                trips.forEach { trip -> loadTripBudget(trip.id)?.let { item ->
                     put(JSONObject().put("id", item.id).put("tripId", item.tripId)
                         .put("currencyCode", item.currencyCode).put("plannedAmount", item.plannedAmount))
                 } }
