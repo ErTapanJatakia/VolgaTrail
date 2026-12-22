@@ -241,6 +241,38 @@ class BackupValidationTest {
         assertEquals("Keep existing", store.loadTrips().single().name)
     }
 
+
+    @Test
+    fun databaseWriteFailureRollsBackEntireBackupReplacement() {
+        store.saveExpenses(listOf(Expense(50L, "Existing expense", 75.0, null)))
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        db.execSQL(
+            """CREATE TRIGGER reject_test_restore_expense
+                BEFORE INSERT ON expenses
+                WHEN NEW.id = 777
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced restore write failure');
+                END""".trimIndent()
+        )
+        db.close()
+
+        val incoming = backup(
+            trips = """[{"id":2,"name":"Incoming","destination":"Kazan"}]""",
+            expenses = """[{"id":777,"title":"Trigger failure","amount":10.0}]"""
+        )
+        try {
+            store.importBackupTextForTest(incoming)
+            throw AssertionError("The injected SQLite write failure must abort restore")
+        } catch (_: RuntimeException) {
+            // The SQLite constraint failure must unwind the replacement transaction.
+        }
+
+        assertEquals("Keep existing", store.loadTrips().single().name)
+        assertEquals(1, store.loadExpenses().size)
+        assertEquals("Existing expense", store.loadExpenses().single().title)
+    }
+
+
     @Test
     fun malformedUtf8PlaintextStreamIsRejectedWithoutReplacingExistingData() {
         val malformedUtf8 = java.io.ByteArrayInputStream(byteArrayOf(0xC3.toByte(), 0x28))
