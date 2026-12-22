@@ -660,4 +660,4 @@ class LocalTripStoreTest {
             db.close()
         }
     }
-\}
+}
