@@ -28,6 +28,7 @@ class BackupValidationTest {
 
     @After
     fun tearDown() {
+        store.close()
         context.deleteDatabase("volgatrail.db")
     }
 
