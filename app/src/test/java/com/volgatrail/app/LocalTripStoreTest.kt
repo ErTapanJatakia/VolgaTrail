@@ -63,7 +63,9 @@ class LocalTripStoreTest {
             val expectedIndexes = mapOf(
                 "itinerary_events" to "idx_itinerary_trip_date",
                 "travel_segments" to "idx_transport_trip_position",
-                "travel_documents" to "idx_documents_trip_expiry"
+                "travel_documents" to "idx_documents_trip_expiry",
+                "accommodations" to "idx_accommodations_trip_checkin",
+                "emergency_contacts" to "idx_contacts_trip_name"
             )
             expectedIndexes.forEach { (table, expectedIndex) ->
                 val exists = db.rawQuery("PRAGMA index_list($table)", null).use { cursor ->
@@ -77,6 +79,44 @@ class LocalTripStoreTest {
             }
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun versionTwoDatabaseReceivesNewTripScopedIndexesDuringUpgrade() {
+        store.loadTrips()
+        store.close()
+        val legacyDb = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        legacyDb.execSQL("DROP INDEX IF EXISTS idx_accommodations_trip_checkin")
+        legacyDb.execSQL("DROP INDEX IF EXISTS idx_contacts_trip_name")
+        legacyDb.version = 2
+        legacyDb.close()
+
+        val upgraded = LocalTripStore(context)
+        try {
+            upgraded.loadTrips()
+            val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+            try {
+                assertEquals(3, db.version)
+                val expected = mapOf(
+                    "accommodations" to "idx_accommodations_trip_checkin",
+                    "emergency_contacts" to "idx_contacts_trip_name"
+                )
+                expected.forEach { (table, indexName) ->
+                    val exists = db.rawQuery("PRAGMA index_list($table)", null).use { cursor ->
+                        var found = false
+                        while (cursor.moveToNext()) {
+                            if (cursor.getString(cursor.getColumnIndexOrThrow("name")) == indexName) found = true
+                        }
+                        found
+                    }
+                    assertTrue("Upgrade must create $indexName on $table", exists)
+                }
+            } finally {
+                db.close()
+            }
+        } finally {
+            upgraded.close()
         }
     }
 
@@ -740,7 +780,7 @@ class LocalTripStoreTest {
         val firstAttempt = LocalTripStore(context)
         try {
             firstAttempt.loadTrips()
-            throw AssertionError("A conflicting schema object must abort the v1-to-v2 migration")
+            throw AssertionError("A conflicting schema object must abort the v1-to-v3 migration")
         } catch (_: android.database.sqlite.SQLiteException) {
             // SQLiteOpenHelper must roll back the upgrade transaction.
         } finally {
@@ -770,7 +810,7 @@ class LocalTripStoreTest {
             assertTrue(retry.loadTravelSegments(1801L).isEmpty())
             val upgradedDb = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
             try {
-                assertEquals(2, upgradedDb.version)
+                assertEquals(3, upgradedDb.version)
                 assertEquals(1, upgradedDb.rawQuery(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'travel_segments'", null
                 ).use { it.moveToFirst(); it.getInt(0) })
