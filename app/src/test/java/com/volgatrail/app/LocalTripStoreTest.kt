@@ -105,6 +105,32 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun malformedLegacyPreferencesAbortMigrationWithoutDiscardingSourceData() {
+        val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+        legacy.edit().putString("trips", "[{malformed").commit()
+
+        val failed = LocalTripStore(context)
+        try {
+            failed.loadTrips()
+            throw AssertionError("Malformed legacy JSON must abort database creation")
+        } catch (_: RuntimeException) {
+            // The migration must fail closed instead of creating a partial database.
+        } finally {
+            failed.close()
+        }
+
+        assertEquals("[{malformed", legacy.getString("trips", null))
+        legacy.edit().putString("trips", "[]").commit()
+
+        val retried = LocalTripStore(context)
+        try {
+            assertTrue(retried.loadTrips().isEmpty())
+        } finally {
+            retried.close()
+        }
+    }
+
+    @Test
     fun newInstallationDoesNotClaimThatAnEmptyPackingListWasSaved() {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())
@@ -149,12 +175,24 @@ class LocalTripStoreTest {
         store.saveTravelSegments(201L, listOf(
             TravelSegment(2L, 201L, TravelSegmentType.BUS, origin = "A", destination = "B")
         ))
+        store.saveAccommodations(201L, listOf(
+            Accommodation(3L, 201L, "Volga Hotel", checkInDate = "2027-06-01")
+        ))
+        store.saveTravelDocuments(201L, listOf(
+            TravelDocument(4L, 201L, "Rail ticket", documentType = "Ticket")
+        ))
+        store.saveEmergencyContacts(201L, listOf(
+            EmergencyContact(5L, 201L, "Local host", phone = "+79990000000")
+        ))
         store.saveTripBudget(TripBudget(2L, 201L, "RUB", 1000.0))
 
         store.saveTrips(emptyList())
 
         assertTrue(store.loadItinerary(201L).isEmpty())
         assertTrue(store.loadTravelSegments(201L).isEmpty())
+        assertTrue(store.loadAccommodations(201L).isEmpty())
+        assertTrue(store.loadTravelDocuments(201L).isEmpty())
+        assertTrue(store.loadEmergencyContacts(201L).isEmpty())
         assertEquals(null, store.loadTripBudget(201L))
     }
 
@@ -285,9 +323,27 @@ class LocalTripStoreTest {
         assertEquals(listOf("Kremlin"), upgraded.loadTrips().single().itineraryStops)
         assertEquals(41L, upgraded.loadExpenses().single().tripId)
         assertEquals(PackingItem(43L, "Tickets", true), upgraded.loadPacking().single())
-        upgraded.saveItinerary(41L, listOf(ItineraryEvent(44L, 41L, "Museum", "2027-01-02")))
-        assertEquals("Museum", upgraded.loadItinerary(41L).single().title)
-        assertTrue(upgraded.loadEnglish())
+        try {
+            upgraded.saveItinerary(41L, listOf(ItineraryEvent(44L, 41L, "Museum", "2027-01-02")))
+            assertEquals("Museum", upgraded.loadItinerary(41L).single().title)
+            assertTrue(upgraded.loadEnglish())
+
+            upgraded.saveTravelSegments(41L, listOf(
+                TravelSegment(45L, 41L, TravelSegmentType.TRAIN, origin = "Kazan", destination = "Moscow")
+            ))
+            upgraded.saveAccommodations(41L, listOf(Accommodation(46L, 41L, "Legacy-era hotel")))
+            upgraded.saveTravelDocuments(41L, listOf(TravelDocument(47L, 41L, "Travel pass")))
+            upgraded.saveEmergencyContacts(41L, listOf(EmergencyContact(48L, 41L, "Host", phone = "+70000000000")))
+            upgraded.saveTripBudget(TripBudget(49L, 41L, "RUB", 7000.0))
+
+            assertEquals(45L, upgraded.loadTravelSegments(41L).single().id)
+            assertEquals(46L, upgraded.loadAccommodations(41L).single().id)
+            assertEquals(47L, upgraded.loadTravelDocuments(41L).single().id)
+            assertEquals(48L, upgraded.loadEmergencyContacts(41L).single().id)
+            assertEquals(7000.0, upgraded.loadTripBudget(41L)!!.plannedAmount, 0.001)
+        } finally {
+            upgraded.close()
+        }
     }
 
 
