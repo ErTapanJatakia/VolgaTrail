@@ -51,10 +51,17 @@ object BackupEncryption {
             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
             cipher.updateAAD(header)
             val encrypted = cipher.doFinal(plaintext)
-            ByteArrayOutputStream(header.size + encrypted.size).apply {
-                write(header)
-                write(encrypted)
-            }.toByteArray()
+            try {
+                ByteArrayOutputStream(header.size + encrypted.size).apply {
+                    write(header)
+                    write(encrypted)
+                }.toByteArray()
+            } finally {
+                encrypted.fill(0)
+                header.fill(0)
+                salt.fill(0)
+                iv.fill(0)
+            }
         } finally {
             key.encoded.fill(0)
         }
@@ -95,9 +102,12 @@ object BackupEncryption {
         val plaintext = readBounded(input, MAX_PLAINTEXT_BYTES)
         try {
             val envelope = encrypt(plaintext, password)
-            output.write(envelope)
-            output.flush()
-            envelope.fill(0)
+            try {
+                output.write(envelope)
+                output.flush()
+            } finally {
+                envelope.fill(0)
+            }
         } finally {
             plaintext.fill(0)
         }
@@ -123,22 +133,36 @@ object BackupEncryption {
         }
     }
 
+    private class WipingBufferOutputStream : ByteArrayOutputStream() {
+        fun takeBytesAndWipe(): ByteArray {
+            val copy = toByteArray()
+            wipe()
+            return copy
+        }
+
+        fun wipe() {
+            buf.fill(0)
+            reset()
+        }
+    }
+
     private fun readBounded(input: java.io.InputStream, maximum: Int): ByteArray {
-        val output = ByteArrayOutputStream()
+        val output = WipingBufferOutputStream()
         val buffer = ByteArray(8192)
         try {
             var total = 0
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
+                require(total <= maximum - count) { "Backup file exceeds the safety limit" }
                 total += count
-                require(total <= maximum) { "Backup file exceeds the safety limit" }
                 output.write(buffer, 0, count)
             }
-            return output.toByteArray()
+            return output.takeBytesAndWipe()
         } finally {
-            // Wipe the reusable read buffer on success and on every exceptional exit.
+            // Clear both the reusable read buffer and the output stream's backing storage.
             buffer.fill(0)
+            output.wipe()
         }
     }
 
