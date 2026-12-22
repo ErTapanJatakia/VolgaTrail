@@ -317,4 +317,27 @@ class LocalTripStoreTest {
         assertEquals(0, result.budgetsImported)
     }
 
+
+    @Test
+    fun databaseFailureDuringRestoreRollsBackAllEarlierWrites() {
+        store.saveTrips(listOf(Trip(901L, "Original data", "Sochi", "", "", "")))
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        db.execSQL(
+            "CREATE TRIGGER fail_test_packing BEFORE INSERT ON packing_items " +
+                "WHEN NEW.label = 'FAIL' BEGIN SELECT RAISE(ABORT, 'forced test failure'); END"
+        )
+        db.close()
+
+        val incoming = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[{"id":902,"name":"Incoming","destination":"Kazan","startDate":"","endDate":"","notes":"","itineraryStops":[]}],"expenses":[],"packingItems":[{"id":903,"label":"FAIL","packed":false}]}"""
+        try {
+            store.importBackupTextForTest(incoming)
+            throw AssertionError("Database constraint should abort restore")
+        } catch (_: android.database.sqlite.SQLiteException) {
+            // Expected: transaction must roll back the earlier trip replacement.
+        }
+
+        assertEquals("Original data", store.loadTrips().single().name)
+        assertTrue(store.loadPacking().isEmpty())
+    }
+
 }
