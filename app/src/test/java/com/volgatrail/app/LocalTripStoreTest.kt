@@ -391,4 +391,27 @@ class LocalTripStoreTest {
         assertEquals(listOf(51L, 52L), store.loadEmergencyContacts(1201L).map { it.id })
     }
 
+    @Test
+    fun failedPerTripReplacementRollsBackWhenRecordIdBelongsToAnotherTrip() {
+        store.saveTrips(listOf(
+            Trip(1401L, "Owner trip", "Moscow", "", "", ""),
+            Trip(1402L, "Target trip", "Kazan", "", "", "")
+        ))
+        store.saveItinerary(1401L, listOf(
+            ItineraryEvent(1403L, 1401L, "Existing event", "2027-05-02")
+        ))
+
+        try {
+            store.saveItinerary(1402L, listOf(
+                ItineraryEvent(1403L, 1402L, "Conflicting event", "2027-05-03")
+            ))
+            throw AssertionError("A globally duplicate event ID must fail")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            // The replacement transaction must preserve the target trip's prior rows.
+        }
+
+        assertEquals("Existing event", store.loadItinerary(1401L).single().title)
+        assertTrue(store.loadItinerary(1402L).isEmpty())
+    }
+
 }
