@@ -10,6 +10,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -450,6 +451,8 @@ class LocalTripStore(context: Context) {
                 } }
             })
 
+        root.put("payloadSha256", backupPayloadSha256(root.toString()))
+
         val output = appContext.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Unable to open the selected backup destination")
         output.bufferedWriter(StandardCharsets.UTF_8).use { writer -> writer.write(root.toString(2)) }
@@ -483,6 +486,15 @@ class LocalTripStore(context: Context) {
             throw IllegalArgumentException("The selected file is not a valid VolgaTrail backup", error)
         }
         require(root.optString("format") == "volgatrail-backup") { "Unsupported backup file format" }
+        val suppliedDigest = root.optString("payloadSha256", "")
+        if (suppliedDigest.isNotBlank()) {
+            root.remove("payloadSha256")
+            val calculatedDigest = backupPayloadSha256(root.toString())
+            require(suppliedDigest.equals(calculatedDigest, ignoreCase = true)) {
+                "Backup integrity check failed; the file may be incomplete or modified"
+            }
+            root.put("payloadSha256", suppliedDigest)
+        }
         require(root.optInt("schemaVersion", -1) in 1..BACKUP_SCHEMA_VERSION) {
             "This backup version is not supported by this app version"
         }
@@ -686,6 +698,15 @@ class LocalTripStore(context: Context) {
     }
 }
 
+
+/**
+ * Detects accidental corruption and incomplete edits. This is not encryption or
+ * an authenticity signature: users must still protect exported files.
+ */
+internal fun backupPayloadSha256(payload: String): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(payload.toByteArray(StandardCharsets.UTF_8))
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
 private inline fun <T> JSONArray?.toRecords(mapper: (JSONObject) -> T): List<T> {
     if (this == null) return emptyList()
