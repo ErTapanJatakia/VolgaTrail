@@ -666,6 +666,18 @@ class LocalTripStoreTest {
         store.saveExpenses(listOf(Expense(1702L, "Existing expense", 750.0, 1701L)))
         store.savePacking(listOf(PackingItem(1703L, "Existing item", true)))
         store.saveEnglish(true)
+        val event = ItineraryEvent(1720L, 1701L, "Museum", "2026-08-01")
+        val segment = TravelSegment(1721L, 1701L, TravelSegmentType.TRAIN, origin = "Sochi", destination = "Kazan")
+        val stay = Accommodation(1722L, 1701L, "Hotel")
+        val document = TravelDocument(1723L, 1701L, "Ticket")
+        val contact = EmergencyContact(1724L, 1701L, "Contact", phone = "12345")
+        val budget = TripBudget(1725L, 1701L, "RUB", 10000.0)
+        store.saveItineraryEvents(1701L, listOf(event))
+        store.saveTravelSegments(1701L, listOf(segment))
+        store.saveAccommodations(1701L, listOf(stay))
+        store.saveTravelDocuments(1701L, listOf(document))
+        store.saveEmergencyContacts(1701L, listOf(contact))
+        store.saveTripBudget(budget)
 
         val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
         db.execSQL(
@@ -699,7 +711,12 @@ class LocalTripStoreTest {
         assertEquals(listOf(Expense(1702L, "Existing expense", 750.0, 1701L)), store.loadExpenses())
         assertEquals(listOf(PackingItem(1703L, "Existing item", true)), store.loadPacking())
         assertTrue(store.loadEnglish())
-        assertTrue(store.loadTravelSegments(1701L).isEmpty())
+        assertEquals(listOf(event), store.loadItineraryEvents(1701L))
+        assertEquals(listOf(segment), store.loadTravelSegments(1701L))
+        assertEquals(listOf(stay), store.loadAccommodations(1701L))
+        assertEquals(listOf(document), store.loadTravelDocuments(1701L))
+        assertEquals(listOf(contact), store.loadEmergencyContacts(1701L))
+        assertEquals(budget, store.loadTripBudget(1701L))
     }
 
 
