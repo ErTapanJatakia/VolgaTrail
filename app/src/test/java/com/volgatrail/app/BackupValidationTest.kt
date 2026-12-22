@@ -163,6 +163,9 @@ class BackupValidationTest {
             budgets = """[{"id":3,"tripId":2,"currencyCode":"ZZZ","plannedAmount":100.0}]"""
         ))
         assertRejectedWithoutReplacement(backup(
+            budgets = """[{"id":3,"tripId":2,"plannedAmount":100.0}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
             documents = """[{"id":4,"tripId":2,"title":"Passport","expiryDate":"2027-02-30"}]"""
         ))
     }
