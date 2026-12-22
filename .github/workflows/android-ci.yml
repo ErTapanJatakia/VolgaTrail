@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "scripts/**"
       - "*.gradle.kts"
       - "gradle.properties"
   workflow_dispatch:
