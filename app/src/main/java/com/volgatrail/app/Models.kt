@@ -161,3 +161,32 @@ data class TripBudget(
         else -> null
     }
 }
+
+data class TripFinancialSummary(
+    val tripId: Long,
+    val currencyCode: String,
+    val plannedAmount: Double?,
+    val actualExpenses: Double,
+    val remainingAmount: Double?
+) {
+    val isOverBudget: Boolean get() = remainingAmount != null && remainingAmount < 0.0
+    val utilizationRatio: Double?
+        get() = plannedAmount?.takeIf { it > 0.0 }?.let { actualExpenses / it }
+}
+
+fun tripFinancialSummary(
+    tripId: Long,
+    expenses: List<Expense>,
+    budget: TripBudget?
+): TripFinancialSummary {
+    require(tripId > 0) { "Trip ID must be positive" }
+    require(budget == null || budget.tripId == tripId) { "Budget belongs to a different trip" }
+    val actual = totalExpenses(expensesForTrip(expenses, tripId))
+    return TripFinancialSummary(
+        tripId = tripId,
+        currencyCode = budget?.currencyCode ?: "RUB",
+        plannedAmount = budget?.plannedAmount,
+        actualExpenses = actual,
+        remainingAmount = budget?.let { it.plannedAmount - actual }
+    )
+}
