@@ -22,6 +22,8 @@ class BackupValidationTest {
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
         context.deleteDatabase("volgatrail.db")
+        context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+            .edit().clear().commit()
         store = LocalTripStore(context)
         store.saveTrips(listOf(Trip(1L, "Keep existing", "Moscow", "", "", "")))
     }
@@ -30,6 +32,8 @@ class BackupValidationTest {
     fun tearDown() {
         store.close()
         context.deleteDatabase("volgatrail.db")
+        context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+            .edit().clear().commit()
     }
 
     private fun backup(
