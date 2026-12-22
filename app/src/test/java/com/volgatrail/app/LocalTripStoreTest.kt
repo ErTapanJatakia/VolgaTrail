@@ -250,26 +250,33 @@ class LocalTripStoreTest {
 
         val encrypted = java.io.ByteArrayOutputStream()
         store.exportEncryptedTo(encrypted, "volga-backup-password".toCharArray())
+        // Close the original helper before deleting its database file. Keeping an
+        // open handle while replacing the file can poison later Robolectric tests.
+        store.close()
         context.deleteDatabase("volgatrail.db")
         val restored = LocalTripStore(context)
-        val result = restored.importEncryptedFrom(
-            java.io.ByteArrayInputStream(encrypted.toByteArray()), "volga-backup-password".toCharArray()
-        )
+        try {
+            val result = restored.importEncryptedFrom(
+                java.io.ByteArrayInputStream(encrypted.toByteArray()), "volga-backup-password".toCharArray()
+            )
 
-        assertEquals(1, result.tripsImported)
-        assertEquals(1, result.expensesImported)
-        assertEquals(1, result.packingItemsImported)
-        assertEquals(1, result.itineraryEventsImported)
-        assertEquals(1, result.travelSegmentsImported)
-        assertEquals(1, result.accommodationsImported)
-        assertEquals(1, result.travelDocumentsImported)
-        assertEquals(1, result.emergencyContactsImported)
-        assertEquals(1, result.budgetsImported)
-        assertEquals("Kazan", restored.loadTrips().single().destination)
-        assertEquals("Museum", restored.loadItinerary(501L).single().title)
-        assertEquals("Hotel", restored.loadAccommodations(501L).single().name)
-        assertEquals(5000.0, restored.loadTripBudget(501L)?.plannedAmount ?: 0.0, 0.001)
-        assertTrue(restored.loadEnglish())
+            assertEquals(1, result.tripsImported)
+            assertEquals(1, result.expensesImported)
+            assertEquals(1, result.packingItemsImported)
+            assertEquals(1, result.itineraryEventsImported)
+            assertEquals(1, result.travelSegmentsImported)
+            assertEquals(1, result.accommodationsImported)
+            assertEquals(1, result.travelDocumentsImported)
+            assertEquals(1, result.emergencyContactsImported)
+            assertEquals(1, result.budgetsImported)
+            assertEquals("Kazan", restored.loadTrips().single().destination)
+            assertEquals("Museum", restored.loadItinerary(501L).single().title)
+            assertEquals("Hotel", restored.loadAccommodations(501L).single().name)
+            assertEquals(5000.0, restored.loadTripBudget(501L)?.plannedAmount ?: 0.0, 0.001)
+            assertTrue(restored.loadEnglish())
+        } finally {
+            restored.close()
+        }
     }
 
     @Test
