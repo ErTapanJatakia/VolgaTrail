@@ -113,7 +113,7 @@ class LocalTripStoreTest {
         try {
             failed.loadTrips()
             throw AssertionError("Malformed legacy JSON must abort database creation")
-        } catch (_: RuntimeException) {
+        } catch (_: org.json.JSONException) {
             // The migration must fail closed instead of creating a partial database.
         } finally {
             failed.close()
