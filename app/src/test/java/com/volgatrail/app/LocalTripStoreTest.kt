@@ -35,6 +35,16 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun backupDigestIsStableAndDetectsPayloadChanges() {
+        val original = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[]}"""
+        val changed = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[{"id":1}]}"""
+
+        assertEquals(backupPayloadSha256(original), backupPayloadSha256(original))
+        assertTrue(backupPayloadSha256(original) != backupPayloadSha256(changed))
+        assertEquals(64, backupPayloadSha256(original).length)
+    }
+
+    @Test
     fun tripEditsPreserveLinkedExpensesAndTripRemovalDetachesThem() {
         val trip = Trip(1L, "Volga weekend", "Kazan", "", "", "Initial note", listOf("Kremlin"))
         store.saveTrips(listOf(trip))
