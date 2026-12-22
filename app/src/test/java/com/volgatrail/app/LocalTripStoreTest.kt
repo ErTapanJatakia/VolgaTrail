@@ -713,9 +713,10 @@ class LocalTripStoreTest {
         legacyDb.execSQL("CREATE TABLE packing_items (id INTEGER PRIMARY KEY NOT NULL, label TEXT NOT NULL, packed INTEGER NOT NULL DEFAULT 0 CHECK(packed IN (0, 1)))")
         legacyDb.execSQL("CREATE TABLE app_preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
         legacyDb.execSQL("INSERT INTO trips(id,name,destination,notes) VALUES(1801,'Preserved v1 trip','Kazan','legacy data')")
-        // Deliberately occupy an index name used by the v2 migration. The collision
-        // forces onUpgrade to fail after it has begun creating the new tables.
-        legacyDb.execSQL("CREATE INDEX idx_itinerary_trip_date ON trips(name)")
+        // Simulate a damaged partial v2 schema: CREATE TABLE IF NOT EXISTS
+        // leaves this incompatible table in place, so the subsequent index creation
+        // fails after the upgrade has already created earlier v2 tables.
+        legacyDb.execSQL("CREATE TABLE travel_segments (id INTEGER PRIMARY KEY NOT NULL)")
         legacyDb.version = 1
         legacyDb.close()
 
@@ -738,7 +739,7 @@ class LocalTripStoreTest {
             assertEquals(1, afterFailure.rawQuery("SELECT COUNT(*) FROM trips WHERE id = 1801", null).use {
                 it.moveToFirst(); it.getInt(0)
             })
-            afterFailure.execSQL("DROP INDEX idx_itinerary_trip_date")
+            afterFailure.execSQL("DROP TABLE travel_segments")
         } finally {
             afterFailure.close()
         }
