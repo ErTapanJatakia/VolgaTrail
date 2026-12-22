@@ -1,9 +1,13 @@
 package com.volgatrail.app
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import javax.crypto.AEADBadTagException
 
 class BackupEncryptionTest {
@@ -46,6 +50,67 @@ class BackupEncryptionTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             BackupEncryption.decrypt(byteArrayOf(1, 2, 3), "long-enough-password".toCharArray())
+        }
+    }
+
+    @Test
+    fun streamEncryptionAndDecryptionRoundTrip() {
+        val plain = "VolgaTrail protected backup".toByteArray()
+        val encrypted = ByteArrayOutputStream()
+        BackupEncryption.encryptStream(
+            ByteArrayInputStream(plain), encrypted, "correct-password".toCharArray()
+        )
+        val restored = ByteArrayOutputStream()
+        BackupEncryption.decryptStream(
+            ByteArrayInputStream(encrypted.toByteArray()), restored, "correct-password".toCharArray()
+        )
+        assertArrayEquals(plain, restored.toByteArray())
+    }
+
+    @Test
+    fun streamDecryptionWritesNothingUntilAuthenticationSucceeds() {
+        val encrypted = BackupEncryption.encrypt(
+            "do not release unauthenticated plaintext".toByteArray(), "correct-password".toCharArray()
+        )
+        encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
+        val output = ByteArrayOutputStream()
+
+        assertThrows(AEADBadTagException::class.java) {
+            BackupEncryption.decryptStream(
+                ByteArrayInputStream(encrypted), output, "correct-password".toCharArray()
+            )
+        }
+        assertTrue(output.toByteArray().isEmpty())
+    }
+
+    @Test
+    fun oversizedStreamIsRejectedBeforeAnyOutputIsWritten() {
+        val oversized = ByteArray(10 * 1024 * 1024 + 1)
+        val output = ByteArrayOutputStream()
+        output.write(byteArrayOf(7, 8, 9))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.encryptStream(
+                ByteArrayInputStream(oversized), output, "correct-password".toCharArray()
+            )
+        }
+        assertArrayEquals(byteArrayOf(7, 8, 9), output.toByteArray())
+    }
+
+    @Test
+    fun unsupportedEnvelopeHeaderVersionIsRejected() {
+        val encrypted = BackupEncryption.encrypt(byteArrayOf(1, 2), "correct-password".toCharArray())
+        encrypted[4] = 99
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.decrypt(encrypted, "correct-password".toCharArray())
+        }
+    }
+
+    @Test
+    fun encryptionRejectsOversizedByteArray() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.encrypt(ByteArray(10 * 1024 * 1024 + 1), "correct-password".toCharArray())
         }
     }
 }
