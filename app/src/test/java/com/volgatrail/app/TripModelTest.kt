@@ -88,6 +88,12 @@ class TripModelTest {
         assertTrue(items.all { !it.packed })
     }
 
+    @Test fun firstLaunchPackingChecklistUsesPositivePersistentIds() {
+        val items = initialPackingItems(emptyList(), hasSavedList = false)
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), items.map { it.id })
+        assertTrue(items.all { it.id > 0 })
+    }
+
     @Test fun deliberatelyEmptyPackingChecklistStaysEmpty() {
         assertTrue(initialPackingItems(emptyList(), hasSavedList = true).isEmpty())
     }
