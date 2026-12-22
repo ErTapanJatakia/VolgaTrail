@@ -96,4 +96,73 @@ class LocalTripStoreTest {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())
     }
+    @Test
+    fun structuredTravelRecordsPersistAndRemainScopedToTheirTrip() {
+        store.saveTrips(listOf(
+            Trip(101L, "Kazan", "Kazan", "2027-05-01", "2027-05-03", ""),
+            Trip(102L, "Sochi", "Sochi", "", "", "")
+        ))
+        store.saveItinerary(101L, listOf(
+            ItineraryEvent(1L, 101L, "Kremlin visit", "2027-05-02", "10:00", "12:00", "Kazan Kremlin", position = 0)
+        ))
+        store.saveTravelSegments(101L, listOf(
+            TravelSegment(1L, 101L, TravelSegmentType.TRAIN, "Railway", "Moscow", "Kazan",
+                "2027-05-01T08:00", "2027-05-01T18:00", "ABC123")
+        ))
+        store.saveAccommodations(101L, listOf(
+            Accommodation(1L, 101L, "Volga Hotel", "Kazan", "2027-05-01", "2027-05-03", "HOTEL42")
+        ))
+        store.saveTravelDocuments(101L, listOf(
+            TravelDocument(1L, 101L, "Rail ticket", "Ticket", "Railway", "2027-05-01", "Keep accessible")
+        ))
+        store.saveEmergencyContacts(101L, listOf(
+            EmergencyContact(1L, 101L, "Local contact", "Host", "+79990000000")
+        ))
+        store.saveTripBudget(TripBudget(1L, 101L, "RUB", 25000.0))
+
+        assertEquals("Kremlin visit", store.loadItinerary(101L).single().title)
+        assertEquals(TravelSegmentType.TRAIN, store.loadTravelSegments(101L).single().type)
+        assertEquals("Volga Hotel", store.loadAccommodations(101L).single().name)
+        assertEquals("Rail ticket", store.loadTravelDocuments(101L).single().title)
+        assertEquals("+79990000000", store.loadEmergencyContacts(101L).single().phone)
+        assertEquals(25000.0, store.loadTripBudget(101L)?.plannedAmount ?: 0.0, 0.001)
+        assertTrue(store.loadItinerary(102L).isEmpty())
+    }
+
+    @Test
+    fun deletingTripCascadesItsTravelPlanningRecordsAndBudget() {
+        store.saveTrips(listOf(Trip(201L, "Trip", "Kazan", "", "", "")))
+        store.saveItinerary(201L, listOf(ItineraryEvent(2L, 201L, "Museum", "2027-06-01")))
+        store.saveTravelSegments(201L, listOf(
+            TravelSegment(2L, 201L, TravelSegmentType.BUS, origin = "A", destination = "B")
+        ))
+        store.saveTripBudget(TripBudget(2L, 201L, "RUB", 1000.0))
+
+        store.saveTrips(emptyList())
+
+        assertTrue(store.loadItinerary(201L).isEmpty())
+        assertTrue(store.loadTravelSegments(201L).isEmpty())
+        assertEquals(null, store.loadTripBudget(201L))
+    }
+
+    @Test
+    fun invalidTravelRecordsAndUnknownTripReferencesAreRejected() {
+        store.saveTrips(listOf(Trip(301L, "Trip", "Kazan", "", "", "")))
+        val invalid = ItineraryEvent(3L, 301L, "Invalid date", "2027-02-30")
+        assertTrue(invalid.validationError() != null)
+        try {
+            store.saveItinerary(999L, emptyList())
+            throw AssertionError("Unknown trip should be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: no orphan travel records can be written.
+        }
+    }
+
+    @Test
+    fun tripBudgetRequiresPositiveFiniteAmountAndValidCurrency() {
+        assertTrue(TripBudget(1L, 1L, "rub", 100.0).validationError() != null)
+        assertTrue(TripBudget(1L, 1L, "RUB", Double.NaN).validationError() != null)
+        assertEquals(null, TripBudget(1L, 1L, "RUB", 100.0).validationError())
+    }
+
 }
