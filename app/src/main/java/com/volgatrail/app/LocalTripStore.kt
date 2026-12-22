@@ -475,13 +475,14 @@ class LocalTripStore(context: Context) {
     fun exportEncryptedTo(uri: Uri, password: CharArray) {
         val output = appContext.contentResolver.openOutputStream(uri, "w")
             ?: throw IOException("Unable to open the selected encrypted backup destination")
+        output.use { exportEncryptedTo(it, password) }
+    }
+
+    /** Stream overload used by document adapters and deterministic offline tests. */
+    fun exportEncryptedTo(output: java.io.OutputStream, password: CharArray) {
         val payload = buildBackupJson().toString().toByteArray(StandardCharsets.UTF_8)
         try {
-            output.use { stream ->
-                BackupEncryption.encryptStream(
-                    java.io.ByteArrayInputStream(payload), stream, password
-                )
-            }
+            BackupEncryption.encryptStream(java.io.ByteArrayInputStream(payload), output, password)
         } finally {
             payload.fill(0)
         }
@@ -516,10 +517,13 @@ class LocalTripStore(context: Context) {
     fun importEncryptedFrom(uri: Uri, password: CharArray): BackupImportResult {
         val input = appContext.contentResolver.openInputStream(uri)
             ?: throw IOException("Unable to open the selected encrypted backup")
+        return input.use { importEncryptedFrom(it, password) }
+    }
+
+    /** Stream overload authenticates the full envelope before parsing or changing local data. */
+    fun importEncryptedFrom(input: java.io.InputStream, password: CharArray): BackupImportResult {
         val plaintext = java.io.ByteArrayOutputStream()
-        input.use { stream ->
-            BackupEncryption.decryptStream(stream, plaintext, password)
-        }
+        BackupEncryption.decryptStream(input, plaintext, password)
         val bytes = plaintext.toByteArray()
         return try {
             importBackupText(String(bytes, StandardCharsets.UTF_8))
