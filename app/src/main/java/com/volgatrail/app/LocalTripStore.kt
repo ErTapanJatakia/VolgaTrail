@@ -978,7 +978,13 @@ internal fun backupPayloadSha256(payload: String): String =
         .digest(payload.toByteArray(StandardCharsets.UTF_8))
         .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
-private fun JSONObject.optionalArray(name: String): JSONArray? {\n    if (!has(name)) return null\n    require(!isNull(name)) { "Backup collection must be a JSON array" }\n    return getJSONArray(name)\n}\n\nprivate inline fun <T> JSONArray?.toRecords(mapper: (JSONObject) -> T): List<T> {
+private fun JSONObject.optionalArray(name: String): JSONArray? {
+    if (!has(name)) return null
+    require(!isNull(name)) { "Backup collection must be a JSON array" }
+    return getJSONArray(name)
+}
+
+private inline fun <T> JSONArray?.toRecords(mapper: (JSONObject) -> T): List<T> {
     if (this == null) return emptyList()
     return (0 until length()).map { mapper(getJSONObject(it)) }
 }
