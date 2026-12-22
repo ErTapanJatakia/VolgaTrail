@@ -189,6 +189,13 @@ class LocalTripStoreTest {
         } finally {
             retried.close()
         }
+
+        // A repaired retry must finish the migration lifecycle and retire every
+        // legacy key, not merely the malformed trips payload.
+        assertFalse(legacy.contains("trips"))
+        assertFalse(legacy.contains("expenses"))
+        assertFalse(legacy.contains("packing"))
+        assertFalse(legacy.contains("english"))
     }
 
     @Test
