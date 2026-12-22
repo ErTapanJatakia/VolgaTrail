@@ -2,7 +2,7 @@
 
 ## Storage and network boundary
 
-- Application records are stored in the app-private SQLite database `volgatrail.db`. SQLite `secure_delete` is enabled as defence-in-depth for deleted cell content; it is not encryption or a guarantee of forensic sanitisation.
+- Application records are stored in the app-private SQLite database `volgatrail.db`.
 - The app does not need an account, network connection, remote API, or synchronisation service.
 - Backup and restore are explicit user actions against a document URI selected through Android's Storage Access Framework.
 - Android automatic backup is disabled. A backup exists only where the user deliberately saves it.
