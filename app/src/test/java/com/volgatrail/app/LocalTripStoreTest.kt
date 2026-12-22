@@ -29,6 +29,7 @@ class LocalTripStoreTest {
 
     @After
     fun tearDown() {
+        store.close()
         context.deleteDatabase("volgatrail.db")
         context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
             .edit().clear().commit()
@@ -70,6 +71,7 @@ class LocalTripStoreTest {
         assertTrue(reopenedStore.hasSavedPackingList())
         assertEquals(listOf(PackingItem(1L, "Passport", true)), reopenedStore.loadPacking())
         assertTrue(reopenedStore.loadEnglish())
+        reopenedStore.close()
     }
 
     @Test
@@ -99,6 +101,7 @@ class LocalTripStoreTest {
         assertEquals(PackingItem(9L, "Tickets", true), migrated.loadPacking().single())
         assertTrue(migrated.loadEnglish())
         assertTrue(migrated.hasSavedPackingList())
+        migrated.close()
     }
 
     @Test
