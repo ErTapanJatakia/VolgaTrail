@@ -84,7 +84,9 @@ class LocalTripStoreTest {
 
     @Test
     fun versionTwoDatabaseReceivesNewTripScopedIndexesDuringUpgrade() {
-        store.loadTrips()
+        store.saveTrips(listOf(Trip(2101L, "Preserved v2 trip", "Kazan", "", "", "")))
+        store.saveAccommodations(2101L, listOf(Accommodation(2102L, 2101L, "Existing hotel", "Centre")))
+        store.saveEmergencyContacts(2101L, listOf(EmergencyContact(2103L, 2101L, "Existing host", "Local", "+79990000000")))
         store.close()
         val legacyDb = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
         legacyDb.execSQL("DROP INDEX IF EXISTS idx_accommodations_trip_checkin")
@@ -95,6 +97,9 @@ class LocalTripStoreTest {
         val upgraded = LocalTripStore(context)
         try {
             upgraded.loadTrips()
+            assertEquals("Preserved v2 trip", upgraded.loadTrips().single().name)
+            assertEquals("Existing hotel", upgraded.loadAccommodations(2101L).single().name)
+            assertEquals("Existing host", upgraded.loadEmergencyContacts(2101L).single().name)
             val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
             try {
                 assertEquals(3, db.version)
