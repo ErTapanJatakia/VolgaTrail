@@ -187,6 +187,17 @@ class BackupValidationTest {
     }
 
     @Test
+    fun malformedOptionalCollectionsAndPreferencesAreRejectedWithoutReplacement() {
+        listOf("itineraryEvents", "travelSegments", "accommodations", "travelDocuments", "emergencyContacts", "tripBudgets").forEach { key ->
+            val malformed = backup().replace("\\\"$key\\\":[]", "\\\"$key\\\":{}")
+            assertRejectedWithoutReplacement(malformed)
+        }
+        assertRejectedWithoutReplacement(backup().replace("\\\"schemaVersion\\\":2", "\\\"schemaVersion\\\":2,\\\"preferences\\\":[]"))
+        assertRejectedWithoutReplacement(backup(
+            trips = """[{"id":2,"name":"Incoming","destination":"Kazan","itineraryStops":{}}]"""
+        ))
+    }
+    @Test
     fun unsupportedBackupSchemaIsRejectedWithoutReplacement() {
         assertRejectedWithoutReplacement(
             backup().replace("\"schemaVersion\":2", "\"schemaVersion\":99")
