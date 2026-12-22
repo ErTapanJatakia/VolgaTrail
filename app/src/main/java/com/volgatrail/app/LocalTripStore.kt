@@ -893,9 +893,6 @@ private class VolgaTrailDatabase(context: Context) :
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
-        // Ask SQLite to overwrite deleted cell content where supported.
-        // This is defence-in-depth, not database encryption or secure erasure.
-        db.execSQL("PRAGMA secure_delete = ON")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
