@@ -784,7 +784,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
             item.getString("phone"), item.optString("notes")
         ) }
         val budgets = root.optJSONArray("tripBudgets").toRecords { item -> TripBudget(
-            item.getLong("id"), item.getLong("tripId"), item.optString("currencyCode", "RUB"), item.getDouble("plannedAmount")
+            item.getLong("id"), item.getLong("tripId"), item.getString("currencyCode"), item.getDouble("plannedAmount")
         ) }
         val tripIdsForRecords = trips.map { it.id }.toSet()
         val recordIds = listOf(
