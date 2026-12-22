@@ -360,4 +360,35 @@ class LocalTripStoreTest {
         assertTrue(store.loadTripBudget(1102L) == null)
     }
 
+    @Test
+    fun equalSortKeysUseStableIdTieBreakersAcrossTravelRecords() {
+        store.saveTrips(listOf(Trip(1201L, "Stable ordering", "Kazan", "", "", "")))
+        store.saveItinerary(1201L, listOf(
+            ItineraryEvent(12L, 1201L, "Later ID", "2027-05-02", position = 0),
+            ItineraryEvent(11L, 1201L, "Earlier ID", "2027-05-02", position = 0)
+        ))
+        store.saveTravelSegments(1201L, listOf(
+            TravelSegment(22L, 1201L, TravelSegmentType.TRAIN, origin = "A", destination = "B", position = 0),
+            TravelSegment(21L, 1201L, TravelSegmentType.BUS, origin = "C", destination = "D", position = 0)
+        ))
+        store.saveAccommodations(1201L, listOf(
+            Accommodation(32L, 1201L, "Hotel B", checkInDate = "2027-05-02"),
+            Accommodation(31L, 1201L, "Hotel A", checkInDate = "2027-05-02")
+        ))
+        store.saveTravelDocuments(1201L, listOf(
+            TravelDocument(42L, 1201L, "Document B", expiryDate = "2028-01-01"),
+            TravelDocument(41L, 1201L, "Document A", expiryDate = "2028-01-01")
+        ))
+        store.saveEmergencyContacts(1201L, listOf(
+            EmergencyContact(52L, 1201L, "Same name", phone = "2"),
+            EmergencyContact(51L, 1201L, "Same name", phone = "1")
+        ))
+
+        assertEquals(listOf(11L, 12L), store.loadItinerary(1201L).map { it.id })
+        assertEquals(listOf(21L, 22L), store.loadTravelSegments(1201L).map { it.id })
+        assertEquals(listOf(31L, 32L), store.loadAccommodations(1201L).map { it.id })
+        assertEquals(listOf(41L, 42L), store.loadTravelDocuments(1201L).map { it.id })
+        assertEquals(listOf(51L, 52L), store.loadEmergencyContacts(1201L).map { it.id })
+    }
+
 }
