@@ -9,7 +9,7 @@ if [[ ! -f "$manifest" || ! -f "$gradle_file" ]]; then
   exit 1
 fi
 
-if grep -Eq 'android\\.permission\\.(INTERNET|ACCESS_NETWORK_STATE)' "$manifest"; then
+if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' "$manifest"; then
   echo "Network permission detected in the app manifest." >&2
   exit 1
 fi
@@ -39,7 +39,7 @@ if [[ ${#merged_manifests[@]} -eq 0 ]]; then
 fi
 
 for merged_manifest in "${merged_manifests[@]}"; do
-  if grep -Eq 'android\\.permission\\.(INTERNET|ACCESS_NETWORK_STATE)' "$merged_manifest"; then
+  if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' "$merged_manifest"; then
     echo "A merged dependency manifest introduces a network permission: $merged_manifest" >&2
     exit 1
   fi
