@@ -225,6 +225,7 @@ class BackupValidationTest {
         assertEquals("+79990000000", restored.loadEmergencyContacts(1001L).single().phone)
         assertEquals(5000.0, restored.loadTripBudget(1001L)!!.plannedAmount, 0.001)
         assertTrue(restored.loadEnglish())
+        assertTrue(restored.hasSavedPackingList())
     }
 
     @Test
@@ -301,7 +302,7 @@ class BackupValidationTest {
             // Strict UTF-8 decoding must reject before JSON parsing or database replacement.
         } finally {
             encrypted.fill(0)
-            password.fill('\\u0000')
+            password.fill('\u0000')
         }
         assertEquals("Keep encrypted target", store.loadTrips().single().name)
     }
