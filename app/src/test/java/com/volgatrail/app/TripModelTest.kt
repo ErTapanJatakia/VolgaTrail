@@ -117,6 +117,18 @@ class TripModelTest {
         )), 0.001)
     }
 
+    @Test fun totalExpensesRejectsFloatingPointOverflow() {
+        try {
+            totalExpenses(listOf(
+                Expense(1L, "Large one", Double.MAX_VALUE),
+                Expense(2L, "Large two", Double.MAX_VALUE)
+            ))
+            throw AssertionError("An infinite total must never be returned as a valid expense total")
+        } catch (_: IllegalArgumentException) {
+            // A finite per-record amount can still overflow when aggregated.
+        }
+    }
+
     @Test fun deletingTripUnlinksButPreservesItsExpenses() {
         val expenses = listOf(
             Expense(1L, "Train", 1200.0, 7L),
@@ -191,6 +203,15 @@ class TripModelTest {
         val summary = tripFinancialSummary(42L, listOf(Expense(1L, "Train", 500.0, 42L)), null)
         assertEquals(500.0, summary.actualExpenses, 0.001)
         assertEquals(null, summary.remainingAmount)
+        assertEquals(null, summary.utilizationRatio)
+    }
+
+    @Test fun tripFinancialSummaryDoesNotExposeInfiniteUtilizationRatio() {
+        val summary = tripFinancialSummary(
+            42L,
+            listOf(Expense(1L, "Large expense", 1.0e308, 42L)),
+            TripBudget(1L, 42L, "RUB", 1.0e-308)
+        )
         assertEquals(null, summary.utilizationRatio)
     }
 

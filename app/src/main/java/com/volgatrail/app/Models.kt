@@ -29,7 +29,11 @@ data class Expense(val id: Long, val title: String, val amount: Double, val trip
 
 fun expensesForTrip(expenses: List<Expense>, tripId: Long): List<Expense> = expenses.filter { it.tripId == tripId }
 
-fun totalExpenses(expenses: List<Expense>): Double = expenses.sumOf { it.amount }
+fun totalExpenses(expenses: List<Expense>): Double {
+    val total = expenses.sumOf { it.amount }
+    require(total.isFinite()) { "Total expenses exceed the supported numeric range" }
+    return total
+}
 
 fun detachExpensesFromTrip(expenses: List<Expense>, tripId: Long): List<Expense> =
     expenses.map { if (it.tripId == tripId) it.copy(tripId = null) else it }
@@ -184,7 +188,7 @@ data class TripFinancialSummary(
 ) {
     val isOverBudget: Boolean get() = remainingAmount != null && remainingAmount < 0.0
     val utilizationRatio: Double?
-        get() = plannedAmount?.takeIf { it > 0.0 }?.let { actualExpenses / it }
+        get() = plannedAmount?.takeIf { it > 0.0 }?.let { (actualExpenses / it).takeIf(Double::isFinite) }
 }
 
 fun tripFinancialSummary(
