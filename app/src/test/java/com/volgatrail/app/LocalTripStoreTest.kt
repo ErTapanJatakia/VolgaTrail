@@ -734,6 +734,9 @@ class LocalTripStoreTest {
         try {
             assertEquals(1, afterFailure.version)
             assertEquals(0, afterFailure.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'itinerary_events'", null
+            ).use { cursor -> cursor.count })
+            assertEquals(1, afterFailure.rawQuery(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'travel_segments'", null
             ).use { cursor -> cursor.count })
             assertEquals(1, afterFailure.rawQuery("SELECT COUNT(*) FROM trips WHERE id = 1801", null).use {
