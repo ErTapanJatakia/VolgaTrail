@@ -517,22 +517,34 @@ class LocalTripStore(context: Context) {
         return root
     }
 
+    private fun buildBackupBytes(): ByteArray =
+        buildBackupJson().toString(2).toByteArray(StandardCharsets.UTF_8)
+
+    private fun writeBackupBytes(output: java.io.OutputStream, bytes: ByteArray) {
+        output.write(bytes)
+        output.flush()
+    }
+
     /** Writes the current portable JSON snapshot to a user-selected document. */
     @Throws(IOException::class)
     fun exportTo(uri: Uri) {
         // Build and validate the complete snapshot before opening the destination.
         // Some document providers truncate an existing file as soon as it is opened.
-        val output = appContext.contentResolver.openOutputStream(uri, "wt")
-            ?: throw IOException("Unable to open the selected backup destination")
-        output.use { exportTo(it) }
+        val bytes = buildBackupBytes()
+        try {
+            val output = appContext.contentResolver.openOutputStream(uri, "wt")
+                ?: throw IOException("Unable to open the selected backup destination")
+            output.use { writeBackupBytes(it, bytes) }
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     /** Stream overload for document adapters and deterministic offline tests. */
     fun exportTo(output: java.io.OutputStream) {
-        val bytes = buildBackupJson().toString(2).toByteArray(StandardCharsets.UTF_8)
+        val bytes = buildBackupBytes()
         try {
-            output.write(bytes)
-            output.flush()
+            writeBackupBytes(output, bytes)
         } finally {
             bytes.fill(0)
         }
