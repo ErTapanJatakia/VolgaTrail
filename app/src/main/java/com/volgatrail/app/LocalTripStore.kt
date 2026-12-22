@@ -122,7 +122,7 @@ class LocalTripStore(context: Context) {
 
     private fun loadStops(tripId: Long): List<String> =
         helper.readableDatabase.rawQuery(
-            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position",
+            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position, id",
             arrayOf(tripId.toString())
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
@@ -536,8 +536,14 @@ class LocalTripStore(context: Context) {
         }
     }
 
-    private fun buildBackupBytes(): ByteArray =
-        buildBackupJson().toString(2).toByteArray(StandardCharsets.UTF_8)
+    private fun buildBackupBytes(): ByteArray {
+        val bytes = buildBackupJson().toString(2).toByteArray(StandardCharsets.UTF_8)
+        if (bytes.size > MAX_BACKUP_BYTES) {
+            bytes.fill(0)
+            throw IllegalArgumentException("Backup exceeds the 10 MB safety limit")
+        }
+        return bytes
+    }
 
     private fun writeBackupBytes(output: java.io.OutputStream, bytes: ByteArray) {
         output.write(bytes)
@@ -574,21 +580,29 @@ class LocalTripStore(context: Context) {
     fun exportEncryptedTo(uri: Uri, password: CharArray) {
         // Snapshot first so a database/read/serialization failure cannot truncate
         // a previously existing user-selected destination.
-        val payload = buildBackupJson().toString().toByteArray(StandardCharsets.UTF_8)
+        val payload = buildBackupBytes()
+        val envelope = try {
+            BackupEncryption.encrypt(payload, password)
+        } finally {
+            payload.fill(0)
+        }
         try {
+            // Finish validation and encryption before opening a destination that may
+            // be truncated immediately by a document provider.
             val output = appContext.contentResolver.openOutputStream(uri, "w")
                 ?: throw IOException("Unable to open the selected encrypted backup destination")
             output.use {
-                BackupEncryption.encryptStream(java.io.ByteArrayInputStream(payload), it, password)
+                it.write(envelope)
+                it.flush()
             }
         } finally {
-            payload.fill(0)
+            envelope.fill(0)
         }
     }
 
     /** Stream overload used by document adapters and deterministic offline tests. */
     fun exportEncryptedTo(output: java.io.OutputStream, password: CharArray) {
-        val payload = buildBackupJson().toString().toByteArray(StandardCharsets.UTF_8)
+        val payload = buildBackupBytes()
         try {
             BackupEncryption.encryptStream(java.io.ByteArrayInputStream(payload), output, password)
         } finally {
