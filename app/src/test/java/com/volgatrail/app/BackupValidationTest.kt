@@ -153,13 +153,13 @@ class BackupValidationTest {
     @Test
     fun unsupportedBackupSchemaIsRejectedWithoutReplacement() {
         assertRejectedWithoutReplacement(
-            backup().replace("\\"schemaVersion\\":2", "\\"schemaVersion\\":99")
+            backup().replace("\"schemaVersion\":2", "\"schemaVersion\":99")
         )
     }
 
     @Test
     fun checksumMismatchIsRejectedWithoutReplacement() {
-        val payload = backup().dropLast(1) + ",\\"payloadSha256\\":\\"0000000000000000000000000000000000000000000000000000000000000000\\"}"
+        val payload = backup().dropLast(1) + ",\"payloadSha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"}"
         assertRejectedWithoutReplacement(payload)
     }
 
