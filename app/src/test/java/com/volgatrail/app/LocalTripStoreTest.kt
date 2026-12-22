@@ -618,4 +618,46 @@ class LocalTripStoreTest {
         assertTrue(store.loadItinerary(1402L).isEmpty())
     }
 
-}
+
+
+    @Test
+    fun deletingTripDetachesExpensesAndKeepsTheirFinancialHistory() {
+        store.saveTrips(listOf(Trip(1501L, "Expense owner", "Kazan", "", "", "")))
+        store.saveExpenses(listOf(
+            Expense(1502L, "Rail ticket", 2400.0, 1501L),
+            Expense(1503L, "Unassigned cash expense", 500.0, null)
+        ))
+
+        store.saveTrips(emptyList())
+
+        assertEquals(2, store.loadExpenses().size)
+        assertEquals(null, store.loadExpenses().first { it.id == 1502L }.tripId)
+        assertEquals(null, store.loadExpenses().first { it.id == 1503L }.tripId)
+    }
+
+    @Test
+    fun persistedDatabasePassesSqliteIntegrityAndForeignKeyChecks() {
+        store.saveTrips(listOf(
+            Trip(1601L, "Integrity trip", "Moscow", "", "", listOf("Station", "Hotel"))
+        ))
+        store.saveItinerary(1601L, listOf(
+            ItineraryEvent(1602L, 1601L, "Museum", "2027-07-01")
+        ))
+        store.saveExpenses(listOf(Expense(1603L, "Train", 900.0, 1601L)))
+
+        store.close()
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("ok", cursor.getString(0))
+                assertFalse(cursor.moveToNext())
+            }
+            db.rawQuery("PRAGMA foreign_key_check", null).use { cursor ->
+                assertFalse("Database must not contain orphaned foreign-key rows", cursor.moveToFirst())
+            }
+        } finally {
+            db.close()
+        }
+    }
+\n}\n
