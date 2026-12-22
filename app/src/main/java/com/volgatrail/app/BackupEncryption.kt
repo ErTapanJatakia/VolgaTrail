@@ -126,16 +126,20 @@ object BackupEncryption {
     private fun readBounded(input: java.io.InputStream, maximum: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
-        var total = 0
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            total += count
-            require(total <= maximum) { "Backup file exceeds the safety limit" }
-            output.write(buffer, 0, count)
+        try {
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= maximum) { "Backup file exceeds the safety limit" }
+                output.write(buffer, 0, count)
+            }
+            return output.toByteArray()
+        } finally {
+            // Wipe the reusable read buffer on success and on every exceptional exit.
+            buffer.fill(0)
         }
-        buffer.fill(0)
-        return output.toByteArray()
     }
 
     private fun deriveKey(password: CharArray, salt: ByteArray, iterations: Int): SecretKeySpec {
