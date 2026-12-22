@@ -509,7 +509,7 @@ class LocalTripStore(context: Context) {
             }
             String(output.toByteArray(), StandardCharsets.UTF_8)
         }
-        return importBackupText(jsonText)
+        return importBackupTextForTest(jsonText)
     }
 
     /** Decrypts and validates a backup before the atomic database replacement begins. */
@@ -526,13 +526,17 @@ class LocalTripStore(context: Context) {
         BackupEncryption.decryptStream(input, plaintext, password)
         val bytes = plaintext.toByteArray()
         return try {
-            importBackupText(String(bytes, StandardCharsets.UTF_8))
+            importBackupTextForTest(String(bytes, StandardCharsets.UTF_8))
         } finally {
             bytes.fill(0)
         }
     }
 
-    internal fun importBackupTextForTest(jsonText: String): BackupImportResult = importBackupText(jsonText)
+    internal fun importBackupTextForTest(jsonText: String): BackupImportResult = try {
+        importBackupText(jsonText)
+    } catch (error: JSONException) {
+        throw IllegalArgumentException("The backup contains malformed or missing data", error)
+    }
 
     private fun importBackupText(jsonText: String): BackupImportResult {
         val root = try {
