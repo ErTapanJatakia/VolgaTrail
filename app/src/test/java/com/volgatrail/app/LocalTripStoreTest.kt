@@ -702,4 +702,63 @@ class LocalTripStoreTest {
         assertTrue(store.loadTravelSegments(1701L).isEmpty())
     }
 
+
+    @Test
+    fun failedVersionOneSchemaUpgradeRollsBackAndCanBeRetried() {
+        store.close()
+        val legacyDb = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        legacyDb.execSQL("CREATE TABLE trips (id INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, destination TEXT NOT NULL, start_date TEXT NOT NULL DEFAULT '', end_date TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '')")
+        legacyDb.execSQL("CREATE TABLE itinerary_stops (trip_id INTEGER NOT NULL, position INTEGER NOT NULL, stop TEXT NOT NULL, PRIMARY KEY (trip_id, position), FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE)")
+        legacyDb.execSQL("CREATE TABLE expenses (id INTEGER PRIMARY KEY NOT NULL, title TEXT NOT NULL, amount REAL NOT NULL CHECK(amount > 0), trip_id INTEGER NULL, FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE SET NULL)")
+        legacyDb.execSQL("CREATE TABLE packing_items (id INTEGER PRIMARY KEY NOT NULL, label TEXT NOT NULL, packed INTEGER NOT NULL DEFAULT 0 CHECK(packed IN (0, 1)))")
+        legacyDb.execSQL("CREATE TABLE app_preferences (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+        legacyDb.execSQL("INSERT INTO trips(id,name,destination,notes) VALUES(1801,'Preserved v1 trip','Kazan','legacy data')")
+        // Deliberately occupy an index name used by the v2 migration. The collision
+        // forces onUpgrade to fail after it has begun creating the new tables.
+        legacyDb.execSQL("CREATE INDEX idx_itinerary_trip_date ON trips(name)")
+        legacyDb.version = 1
+        legacyDb.close()
+
+        val firstAttempt = LocalTripStore(context)
+        try {
+            firstAttempt.loadTrips()
+            throw AssertionError("A conflicting schema object must abort the v1-to-v2 migration")
+        } catch (_: android.database.sqlite.SQLiteException) {
+            // SQLiteOpenHelper must roll back the upgrade transaction.
+        } finally {
+            firstAttempt.close()
+        }
+
+        val afterFailure = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            assertEquals(1, afterFailure.version)
+            assertEquals(0, afterFailure.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'travel_segments'", null
+            ).use { cursor -> cursor.count })
+            assertEquals(1, afterFailure.rawQuery("SELECT COUNT(*) FROM trips WHERE id = 1801", null).use {
+                it.moveToFirst(); it.getInt(0)
+            })
+            afterFailure.execSQL("DROP INDEX idx_itinerary_trip_date")
+        } finally {
+            afterFailure.close()
+        }
+
+        val retry = LocalTripStore(context)
+        try {
+            assertEquals("Preserved v1 trip", retry.loadTrips().single().name)
+            assertTrue(retry.loadTravelSegments(1801L).isEmpty())
+            val upgradedDb = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+            try {
+                assertEquals(2, upgradedDb.version)
+                assertEquals(1, upgradedDb.rawQuery(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'travel_segments'", null
+                ).use { it.moveToFirst(); it.getInt(0) })
+            } finally {
+                upgradedDb.close()
+            }
+        } finally {
+            retry.close()
+        }
+    }
+
 }
