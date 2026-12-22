@@ -118,6 +118,30 @@ class BackupValidationTest {
     }
 
     @Test
+    fun travelSegmentDateTimesMustBeValidAndChronological() {
+        assertRejectedWithoutReplacement(backup(
+            segments = """[{"id":6,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","departureAt":"2027-02-30T09:00"}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            segments = """[{"id":6,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","departureAt":"2027-05-02T25:00"}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            segments = """[{"id":6,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","departureAt":"2027-05-02T12:00","arrivalAt":"2027-05-02T11:59"}]"""
+        ))
+    }
+
+    @Test
+    fun validTravelSegmentDateTimesArePersisted() {
+        val payload = backup(
+            segments = """[{"id":6,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","departureAt":"2027-05-02T09:00","arrivalAt":"2027-05-02T12:30"}]"""
+        )
+        store.importBackupTextForTest(payload)
+        val segment = store.loadTravelSegments(2L).single()
+        assertEquals("2027-05-02T09:00", segment.departureAt)
+        assertEquals("2027-05-02T12:30", segment.arrivalAt)
+    }
+
+    @Test
     fun duplicateIdsWithinStructuredCategoryAreRejectedBeforeReplacement() {
         assertRejectedWithoutReplacement(backup(
             itinerary = """[{"id":3,"tripId":2,"title":"A","date":"2027-05-02"},{"id":3,"tripId":2,"title":"B","date":"2027-05-03"}]"""
