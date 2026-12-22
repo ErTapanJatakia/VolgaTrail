@@ -287,4 +287,34 @@ class LocalTripStoreTest {
         assertTrue(upgraded.loadEnglish())
     }
 
+
+    @Test
+    fun checksumMismatchAndUnsupportedBackupVersionAreRejectedBeforeRestore() {
+        store.saveTrips(listOf(Trip(801L, "Keep existing", "Moscow", "", "", "")))
+        val badChecksum = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[],"expenses":[],"packingItems":[],"payloadSha256":"0000000000000000000000000000000000000000000000000000000000000000"}"""
+        try {
+            store.importBackupTextForTest(badChecksum)
+            throw AssertionError("Checksum mismatch must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+        val unsupported = """{"format":"volgatrail-backup","schemaVersion":999,"trips":[],"expenses":[],"packingItems":[]}"""
+        try {
+            store.importBackupTextForTest(unsupported)
+            throw AssertionError("Unsupported version must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected.
+        }
+        assertEquals("Keep existing", store.loadTrips().single().name)
+    }
+
+    @Test
+    fun legacyVersionOneBackupWithoutNewRecordArraysRemainsImportable() {
+        val legacy = """{"format":"volgatrail-backup","schemaVersion":1,"trips":[],"expenses":[],"packingItems":[]}"""
+        val result = store.importBackupTextForTest(legacy)
+        assertEquals(0, result.tripsImported)
+        assertEquals(0, result.itineraryEventsImported)
+        assertEquals(0, result.budgetsImported)
+    }
+
 }
