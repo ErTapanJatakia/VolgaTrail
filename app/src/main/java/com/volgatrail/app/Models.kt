@@ -167,7 +167,9 @@ data class TripBudget(
 ) {
     fun validationError(): String? = when {
         id <= 0 || tripId <= 0 -> "Budget and trip IDs must be positive"
-        !currencyCode.matches(Regex("[A-Z]{3}")) -> "Currency must be a three-letter ISO code"
+        !currencyCode.matches(Regex("[A-Z]{3}")) ||
+            runCatching { java.util.Currency.getInstance(currencyCode) }.isFailure ->
+            "Currency must be a recognised three-letter ISO 4217 code"
         !plannedAmount.isFinite() || plannedAmount <= 0.0 -> "Planned budget must be positive"
         else -> null
     }
