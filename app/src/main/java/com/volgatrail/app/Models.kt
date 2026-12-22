@@ -45,3 +45,119 @@ fun initialPackingItems(saved: List<PackingItem>, hasSavedList: Boolean): List<P
         "Бутылка воды / Water bottle"
     ).mapIndexed { index, label -> PackingItem(index.toLong(), label, false) }
 }
+
+/** Structured, offline itinerary entry. Dates use ISO-8601 local calendar dates. */
+data class ItineraryEvent(
+    val id: Long,
+    val tripId: Long,
+    val title: String,
+    val date: String,
+    val startTime: String = "",
+    val endTime: String = "",
+    val location: String = "",
+    val notes: String = "",
+    val position: Int = 0
+) {
+    fun validationError(): String? = when {
+        id <= 0 || tripId <= 0 -> "Itinerary and trip IDs must be positive"
+        title.isBlank() -> "Itinerary title is required"
+        !isValidIsoDate(date) -> "Use a valid date in YYYY-MM-DD format"
+        startTime.isNotBlank() && !startTime.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")) -> "Use a valid start time in HH:MM format"
+        endTime.isNotBlank() && !endTime.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")) -> "Use a valid end time in HH:MM format"
+        startTime.isNotBlank() && endTime.isNotBlank() && endTime < startTime -> "End time must not be before start time"
+        position < 0 -> "Itinerary position cannot be negative"
+        else -> null
+    }
+}
+
+enum class TravelSegmentType { FLIGHT, TRAIN, BUS, FERRY, CAR, OTHER }
+
+data class TravelSegment(
+    val id: Long,
+    val tripId: Long,
+    val type: TravelSegmentType,
+    val provider: String = "",
+    val origin: String,
+    val destination: String,
+    val departureAt: String = "",
+    val arrivalAt: String = "",
+    val bookingReference: String = "",
+    val notes: String = "",
+    val position: Int = 0
+) {
+    fun validationError(): String? = when {
+        id <= 0 || tripId <= 0 -> "Travel segment and trip IDs must be positive"
+        origin.isBlank() || destination.isBlank() -> "Travel origin and destination are required"
+        position < 0 -> "Travel segment position cannot be negative"
+        else -> null
+    }
+}
+
+data class Accommodation(
+    val id: Long,
+    val tripId: Long,
+    val name: String,
+    val address: String = "",
+    val checkInDate: String = "",
+    val checkOutDate: String = "",
+    val bookingReference: String = "",
+    val contact: String = "",
+    val notes: String = ""
+) {
+    fun validationError(): String? = when {
+        id <= 0 || tripId <= 0 -> "Accommodation and trip IDs must be positive"
+        name.isBlank() -> "Accommodation name is required"
+        checkInDate.isNotBlank() && !isValidIsoDate(checkInDate) -> "Use a valid check-in date"
+        checkOutDate.isNotBlank() && !isValidIsoDate(checkOutDate) -> "Use a valid check-out date"
+        checkInDate.isNotBlank() && checkOutDate.isNotBlank() && checkOutDate < checkInDate -> "Check-out must not be before check-in"
+        else -> null
+    }
+}
+
+/** Metadata only: do not store scans, passport numbers, or identity-document contents here. */
+data class TravelDocument(
+    val id: Long,
+    val tripId: Long,
+    val title: String,
+    val documentType: String = "",
+    val issuer: String = "",
+    val expiryDate: String = "",
+    val reminderNotes: String = ""
+) {
+    fun validationError(): String? = when {
+        id <= 0 || tripId <= 0 -> "Document and trip IDs must be positive"
+        title.isBlank() -> "Document title is required"
+        expiryDate.isNotBlank() && !isValidIsoDate(expiryDate) -> "Use a valid document expiry date"
+        else -> null
+    }
+}
+
+data class EmergencyContact(
+    val id: Long,
+    val tripId: Long,
+    val name: String,
+    val relationship: String = "",
+    val phone: String,
+    val notes: String = ""
+) {
+    fun validationError(): String? = when {
+        id <= 0 || tripId <= 0 -> "Contact and trip IDs must be positive"
+        name.isBlank() || phone.isBlank() -> "Contact name and phone are required"
+        phone.length > 40 -> "Phone number is too long"
+        else -> null
+    }
+}
+
+data class TripBudget(
+    val id: Long,
+    val tripId: Long,
+    val currencyCode: String = "RUB",
+    val plannedAmount: Double
+) {
+    fun validationError(): String? = when {
+        id <= 0 || tripId <= 0 -> "Budget and trip IDs must be positive"
+        !currencyCode.matches(Regex("[A-Z]{3}")) -> "Currency must be a three-letter ISO code"
+        !plannedAmount.isFinite() || plannedAmount <= 0.0 -> "Planned budget must be positive"
+        else -> null
+    }
+}
