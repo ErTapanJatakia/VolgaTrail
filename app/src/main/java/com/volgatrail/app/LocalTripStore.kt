@@ -462,7 +462,8 @@ class LocalTripStore(context: Context) : AutoCloseable {
             "travel_segments" to "length(CAST(type AS BLOB)) + length(CAST(provider AS BLOB)) + length(CAST(origin AS BLOB)) + length(CAST(destination AS BLOB)) + length(CAST(departure_at AS BLOB)) + length(CAST(arrival_at AS BLOB)) + length(CAST(booking_reference AS BLOB)) + length(CAST(notes AS BLOB))",
             "accommodations" to "length(CAST(name AS BLOB)) + length(CAST(address AS BLOB)) + length(CAST(check_in_date AS BLOB)) + length(CAST(check_out_date AS BLOB)) + length(CAST(booking_reference AS BLOB)) + length(CAST(contact AS BLOB)) + length(CAST(notes AS BLOB))",
             "travel_documents" to "length(CAST(title AS BLOB)) + length(CAST(document_type AS BLOB)) + length(CAST(issuer AS BLOB)) + length(CAST(expiry_date AS BLOB)) + length(CAST(reminder_notes AS BLOB))",
-            "emergency_contacts" to "length(CAST(name AS BLOB)) + length(CAST(relationship AS BLOB)) + length(CAST(phone AS BLOB)) + length(CAST(notes AS BLOB))"
+            "emergency_contacts" to "length(CAST(name AS BLOB)) + length(CAST(relationship AS BLOB)) + length(CAST(phone AS BLOB)) + length(CAST(notes AS BLOB))",
+            "trip_budgets" to "length(CAST(currency_code AS BLOB))"
         )
         var totalTextBytes = 0L
         rowTextExpressions.forEach { (table, expression) ->
