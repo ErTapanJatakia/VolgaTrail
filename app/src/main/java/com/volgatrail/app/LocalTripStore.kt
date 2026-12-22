@@ -190,6 +190,173 @@ class LocalTripStore(context: Context) {
         }
     }
 
+
+    private fun requireTripIds(ids: Collection<Long>) {
+        val known = loadTrips().map { it.id }.toSet()
+        require(ids.all { it in known }) { "Every travel record must reference an existing trip" }
+    }
+
+    fun loadItinerary(tripId: Long): List<ItineraryEvent> =
+        helper.readableDatabase.rawQuery(
+            "SELECT id, trip_id, title, date, start_time, end_time, location, notes, position FROM itinerary_events WHERE trip_id = ? ORDER BY date, start_time, position",
+            arrayOf(tripId.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(ItineraryEvent(
+                cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                cursor.getString(4), cursor.getString(5), cursor.getString(6), cursor.getString(7), cursor.getInt(8)
+            )) }
+        }
+
+    fun saveItinerary(tripId: Long, items: List<ItineraryEvent>) {
+        requireTripIds(listOf(tripId))
+        require(items.all { it.tripId == tripId && it.validationError() == null })
+        require(items.map { it.id }.distinct().size == items.size)
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("itinerary_events", "trip_id = ?", arrayOf(tripId.toString()))
+            items.forEach { item -> db.insertOrThrow("itinerary_events", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", tripId); put("title", item.title); put("date", item.date)
+                put("start_time", item.startTime); put("end_time", item.endTime); put("location", item.location)
+                put("notes", item.notes); put("position", item.position)
+            }) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun loadTravelSegments(tripId: Long): List<TravelSegment> =
+        helper.readableDatabase.rawQuery(
+            "SELECT id, trip_id, type, provider, origin, destination, departure_at, arrival_at, booking_reference, notes, position FROM travel_segments WHERE trip_id = ? ORDER BY position",
+            arrayOf(tripId.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(TravelSegment(
+                cursor.getLong(0), cursor.getLong(1), TravelSegmentType.valueOf(cursor.getString(2)),
+                cursor.getString(3), cursor.getString(4), cursor.getString(5), cursor.getString(6),
+                cursor.getString(7), cursor.getString(8), cursor.getString(9), cursor.getInt(10)
+            )) }
+        }
+
+    fun saveTravelSegments(tripId: Long, items: List<TravelSegment>) {
+        requireTripIds(listOf(tripId))
+        require(items.all { it.tripId == tripId && it.validationError() == null })
+        require(items.map { it.id }.distinct().size == items.size)
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("travel_segments", "trip_id = ?", arrayOf(tripId.toString()))
+            items.forEach { item -> db.insertOrThrow("travel_segments", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", tripId); put("type", item.type.name); put("provider", item.provider)
+                put("origin", item.origin); put("destination", item.destination); put("departure_at", item.departureAt)
+                put("arrival_at", item.arrivalAt); put("booking_reference", item.bookingReference)
+                put("notes", item.notes); put("position", item.position)
+            }) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun loadAccommodations(tripId: Long): List<Accommodation> =
+        helper.readableDatabase.rawQuery(
+            "SELECT id, trip_id, name, address, check_in_date, check_out_date, booking_reference, contact, notes FROM accommodations WHERE trip_id = ? ORDER BY check_in_date",
+            arrayOf(tripId.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(Accommodation(
+                cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                cursor.getString(4), cursor.getString(5), cursor.getString(6), cursor.getString(7), cursor.getString(8)
+            )) }
+        }
+
+    fun saveAccommodations(tripId: Long, items: List<Accommodation>) {
+        requireTripIds(listOf(tripId))
+        require(items.all { it.tripId == tripId && it.validationError() == null })
+        require(items.map { it.id }.distinct().size == items.size)
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("accommodations", "trip_id = ?", arrayOf(tripId.toString()))
+            items.forEach { item -> db.insertOrThrow("accommodations", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", tripId); put("name", item.name); put("address", item.address)
+                put("check_in_date", item.checkInDate); put("check_out_date", item.checkOutDate)
+                put("booking_reference", item.bookingReference); put("contact", item.contact); put("notes", item.notes)
+            }) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun loadTravelDocuments(tripId: Long): List<TravelDocument> =
+        helper.readableDatabase.rawQuery(
+            "SELECT id, trip_id, title, document_type, issuer, expiry_date, reminder_notes FROM travel_documents WHERE trip_id = ? ORDER BY expiry_date",
+            arrayOf(tripId.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(TravelDocument(
+                cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                cursor.getString(4), cursor.getString(5), cursor.getString(6)
+            )) }
+        }
+
+    fun saveTravelDocuments(tripId: Long, items: List<TravelDocument>) {
+        requireTripIds(listOf(tripId))
+        require(items.all { it.tripId == tripId && it.validationError() == null })
+        require(items.map { it.id }.distinct().size == items.size)
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("travel_documents", "trip_id = ?", arrayOf(tripId.toString()))
+            items.forEach { item -> db.insertOrThrow("travel_documents", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", tripId); put("title", item.title); put("document_type", item.documentType)
+                put("issuer", item.issuer); put("expiry_date", item.expiryDate); put("reminder_notes", item.reminderNotes)
+            }) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun loadEmergencyContacts(tripId: Long): List<EmergencyContact> =
+        helper.readableDatabase.rawQuery(
+            "SELECT id, trip_id, name, relationship, phone, notes FROM emergency_contacts WHERE trip_id = ? ORDER BY name",
+            arrayOf(tripId.toString())
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(EmergencyContact(
+                cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                cursor.getString(4), cursor.getString(5)
+            )) }
+        }
+
+    fun saveEmergencyContacts(tripId: Long, items: List<EmergencyContact>) {
+        requireTripIds(listOf(tripId))
+        require(items.all { it.tripId == tripId && it.validationError() == null })
+        require(items.map { it.id }.distinct().size == items.size)
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("emergency_contacts", "trip_id = ?", arrayOf(tripId.toString()))
+            items.forEach { item -> db.insertOrThrow("emergency_contacts", null, ContentValues().apply {
+                put("id", item.id); put("trip_id", tripId); put("name", item.name); put("relationship", item.relationship)
+                put("phone", item.phone); put("notes", item.notes)
+            }) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun loadTripBudget(tripId: Long): TripBudget? =
+        helper.readableDatabase.rawQuery(
+            "SELECT id, trip_id, currency_code, planned_amount FROM trip_budgets WHERE trip_id = ?",
+            arrayOf(tripId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else TripBudget(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getDouble(3))
+        }
+
+    fun saveTripBudget(budget: TripBudget) {
+        requireTripIds(listOf(budget.tripId))
+        require(budget.validationError() == null) { budget.validationError() ?: "Invalid budget" }
+        helper.writableDatabase.insertWithOnConflict("trip_budgets", null, ContentValues().apply {
+            put("id", budget.id); put("trip_id", budget.tripId); put("currency_code", budget.currencyCode)
+            put("planned_amount", budget.plannedAmount)
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun deleteTripBudget(tripId: Long) {
+        helper.writableDatabase.delete("trip_budgets", "trip_id = ?", arrayOf(tripId.toString()))
+    }
+
     /** Writes a complete, portable snapshot to a user-selected document URI. */
     @Throws(IOException::class)
     fun exportTo(uri: Uri) {
