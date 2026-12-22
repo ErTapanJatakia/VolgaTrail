@@ -82,6 +82,9 @@ class LocalTripStore(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private val helper = VolgaTrailDatabase(appContext)
 
+    /** Releases the underlying SQLite helper and its open database connection. */
+    override fun close() = helper.close()
+
     /** Close the SQLite helper when its owning component is finished with the store. */
     override fun close() = helper.close()
 
