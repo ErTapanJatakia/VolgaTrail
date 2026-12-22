@@ -37,7 +37,10 @@ class LocalTripStoreTest {
 
     @Test
     fun tripOwnedTablesDeclareCascadeForeignKeysAndQueryIndexes() {
-        // Opening the database forces the current schema to be created or migrated.
+        // Force SQLiteOpenHelper to create or migrate the schema before inspecting it.
+        // Opening the raw Context database first would create an empty file and bypass
+        // the helper's onCreate/onUpgrade callbacks, making PRAGMA inspect no tables.
+        store.loadTrips()
         val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
         try {
             val ownedTables = listOf(
