@@ -34,6 +34,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 
 - Trip dates and date-only travel fields use strict `YYYY-MM-DD`.
 - Itinerary times use 24-hour `HH:MM`.
+- Optional travel-segment departure and arrival values use local ISO date-time `YYYY-MM-DDTHH:MM`; invalid calendar dates/times and arrival-before-departure are rejected.
 - Monetary amounts must be finite and positive.
 - Trip references must resolve to a trip in the same imported dataset.
 - Record IDs must be positive and unique within their record type.
@@ -45,4 +46,4 @@ The first database creation migrates the existing `volgatrail_local` SharedPrefe
 
 ## Protected backup engineering
 
-`BackupEncryption` provides a versioned binary envelope with authenticated header and ciphertext, a random 128-bit salt, a random 96-bit GCM nonce, AES-256-GCM authentication, and PBKDF2-HMAC-SHA256 key derivation. Passwords must be at least eight characters. Decryption rejects malformed headers, unsupported versions, unsafe KDF iteration values, wrong passwords and modified ciphertext. The encrypted path authenticates the complete envelope before releasing plaintext to the parser; the parser validates the full backup before the existing transactional database replacement. Wrong passwords, modified ciphertext and malformed payloads therefore do not begin a restore transaction.
+`BackupEncryption` provides a versioned binary envelope with authenticated header and ciphertext, a random 128-bit salt, a random 96-bit GCM nonce, AES-256-GCM authentication, and PBKDF2-HMAC-SHA256 key derivation. Passwords must be at least eight characters. Decryption rejects malformed headers, unsupported versions, unsafe KDF iteration values, wrong passwords and modified ciphertext. The encrypted path authenticates the complete envelope before releasing plaintext to the parser; the parser validates the full backup before the existing transactional database replacement. Wrong passwords, modified ciphertext and malformed payloads therefore do not begin a restore transaction. Import read buffers and temporary byte-array backing storage are cleared on success and failure paths. JVM strings and parsed JSON objects are immutable or runtime-managed, so their in-memory contents cannot be reliably zeroized; this is best-effort buffer hygiene, not a guarantee of complete process-memory erasure.
