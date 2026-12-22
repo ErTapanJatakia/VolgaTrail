@@ -133,4 +133,34 @@ class BackupValidationTest {
             documents = """[{"id":4,"tripId":2,"title":"Passport","expiryDate":"2027-02-30"}]"""
         ))
     }
+    @Test
+    fun schemaOneBackupRemainsImportableAndNewCategoriesDefaultToEmpty() {
+        val legacy = """{"format":"volgatrail-backup","schemaVersion":1,"trips":[{"id":2,"name":"Legacy","destination":"Moscow","startDate":"","endDate":"","notes":"","itineraryStops":["Red Square"]}],"expenses":[],"packingItems":[]}"""
+
+        val result = store.importBackupTextForTest(legacy)
+
+        assertEquals(1, result.tripsImported)
+        assertEquals(0, result.itineraryEventsImported)
+        assertEquals(0, result.travelSegmentsImported)
+        assertEquals(0, result.accommodationsImported)
+        assertEquals(0, result.travelDocumentsImported)
+        assertEquals(0, result.emergencyContactsImported)
+        assertEquals(0, result.budgetsImported)
+        assertEquals(listOf("Red Square"), store.loadTrips().single().itineraryStops)
+        assertTrue(store.loadItinerary(2L).isEmpty())
+    }
+
+    @Test
+    fun unsupportedBackupSchemaIsRejectedWithoutReplacement() {
+        assertRejectedWithoutReplacement(
+            backup().replace("\\"schemaVersion\\":2", "\\"schemaVersion\\":99")
+        )
+    }
+
+    @Test
+    fun checksumMismatchIsRejectedWithoutReplacement() {
+        val payload = backup().dropLast(1) + ",\\"payloadSha256\\":\\"0000000000000000000000000000000000000000000000000000000000000000\\"}"
+        assertRejectedWithoutReplacement(payload)
+    }
+
 }
