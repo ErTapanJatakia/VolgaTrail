@@ -471,7 +471,7 @@ class LocalTripStore(context: Context) {
             throw IllegalArgumentException("The selected file is not a valid VolgaTrail backup", error)
         }
         require(root.optString("format") == "volgatrail-backup") { "Unsupported backup file format" }
-        require(root.optInt("schemaVersion", -1) == BACKUP_SCHEMA_VERSION) {
+        require(root.optInt("schemaVersion", -1) in 1..BACKUP_SCHEMA_VERSION) {
             "This backup version is not supported by this app version"
         }
 
@@ -551,9 +551,11 @@ class LocalTripStore(context: Context) {
             item.getLong("id"), item.getLong("tripId"), item.optString("currencyCode", "RUB"), item.getDouble("plannedAmount")
         ) }
         val tripIdsForRecords = trips.map { it.id }.toSet()
-        val allRecords = itinerary.map { it.id } + segments.map { it.id } + stays.map { it.id } +
-            documents.map { it.id } + contacts.map { it.id } + budgets.map { it.id }
-        require(allRecords.all { it > 0 } && allRecords.distinct().size == allRecords.size) {
+        val recordIds = listOf(
+            itinerary.map { it.id }, segments.map { it.id }, stays.map { it.id },
+            documents.map { it.id }, contacts.map { it.id }, budgets.map { it.id }
+        )
+        require(recordIds.all { ids -> ids.all { it > 0 } && ids.distinct().size == ids.size }) {
             "Backup contains duplicate or invalid travel record IDs"
         }
         require((itinerary.map { it.tripId } + segments.map { it.tripId } + stays.map { it.tripId } +
