@@ -1,0 +1,102 @@
+package com.volgatrail.app
+
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.GeneralSecurityException
+import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Password-protected, offline backup envelope.
+ *
+ * The caller supplies the plaintext JSON produced by LocalTripStore and writes the
+ * returned bytes to the user-selected document URI. This helper never stores a password
+ * or key. The envelope authenticates its header and ciphertext with AES-256-GCM.
+ */
+object BackupEncryption {
+    private const val MAGIC = "VGBK"
+    private const val VERSION: Byte = 1
+    private const val ITERATIONS = 210_000
+    private const val SALT_BYTES = 16
+    private const val IV_BYTES = 12
+    private const val KEY_BITS = 256
+    private const val TAG_BITS = 128
+    private const val MAX_PLAINTEXT_BYTES = 10 * 1024 * 1024
+    private const val HEADER_BYTES = 4 + 1 + 4 + SALT_BYTES + IV_BYTES
+
+    private val random = SecureRandom()
+
+    @Throws(GeneralSecurityException::class)
+    fun encrypt(plaintext: ByteArray, password: CharArray): ByteArray {
+        require(plaintext.size <= MAX_PLAINTEXT_BYTES) { "Backup exceeds the 10 MB safety limit" }
+        require(password.size >= 8) { "Backup password must contain at least 8 characters" }
+        val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
+        val iv = ByteArray(IV_BYTES).also(random::nextBytes)
+        val header = ByteBuffer.allocate(HEADER_BYTES).order(ByteOrder.BIG_ENDIAN)
+            .put(MAGIC.toByteArray(Charsets.US_ASCII))
+            .put(VERSION)
+            .putInt(ITERATIONS)
+            .put(salt)
+            .put(iv)
+            .array()
+        val key = deriveKey(password, salt, ITERATIONS)
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            cipher.updateAAD(header)
+            val encrypted = cipher.doFinal(plaintext)
+            ByteArrayOutputStream(header.size + encrypted.size).apply {
+                write(header)
+                write(encrypted)
+            }.toByteArray()
+        } finally {
+            key.encoded.fill(0)
+        }
+    }
+
+    @Throws(GeneralSecurityException::class)
+    fun decrypt(envelope: ByteArray, password: CharArray): ByteArray {
+        require(password.size >= 8) { "Backup password must contain at least 8 characters" }
+        require(envelope.size in (HEADER_BYTES + 16)..(HEADER_BYTES + MAX_PLAINTEXT_BYTES + 16)) {
+            "Encrypted backup has an invalid size"
+        }
+        val header = envelope.copyOfRange(0, HEADER_BYTES)
+        val buffer = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
+        val magic = ByteArray(4).also(buffer::get).toString(Charsets.US_ASCII)
+        require(magic == MAGIC) { "This is not a VolgaTrail encrypted backup" }
+        require(buffer.get() == VERSION) { "Encrypted backup version is not supported" }
+        val iterations = buffer.int
+        require(iterations in MIN_ITERATIONS..MAX_ITERATIONS) { "Encrypted backup uses unsafe key-derivation settings" }
+        val salt = ByteArray(SALT_BYTES).also(buffer::get)
+        val iv = ByteArray(IV_BYTES).also(buffer::get)
+        val key = deriveKey(password, salt, iterations)
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            cipher.updateAAD(header)
+            cipher.doFinal(envelope, HEADER_BYTES, envelope.size - HEADER_BYTES)
+        } finally {
+            key.encoded.fill(0)
+        }
+    }
+
+    private fun deriveKey(password: CharArray, salt: ByteArray, iterations: Int): SecretKeySpec {
+        val spec = PBEKeySpec(password, salt, iterations, KEY_BITS)
+        return try {
+            val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec).encoded
+            SecretKeySpec(bytes, "AES").also { bytes.fill(0) }
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private const val MIN_ITERATIONS = 100_000
+    private const val MAX_ITERATIONS = 600_000
+}
