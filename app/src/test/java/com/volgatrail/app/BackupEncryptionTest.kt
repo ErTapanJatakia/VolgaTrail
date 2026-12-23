@@ -96,6 +96,46 @@ class BackupEncryptionTest {
     }
 
     @Test
+    fun interruptedInputStreamsNeverWritePartialEncryptedOrDecryptedOutput() {
+        val plaintext = "complete backup payload".toByteArray(Charsets.UTF_8)
+        val encrypted = BackupEncryption.encrypt(plaintext, "correct-password".toCharArray())
+
+        fun interruptedAfterPrefix(bytes: ByteArray): java.io.InputStream =
+            object : java.io.InputStream() {
+                private var delivered = false
+
+                override fun read(): Int {
+                    if (delivered) throw java.io.IOException("simulated interrupted backup read")
+                    delivered = true
+                    return bytes[0].toInt() and 0xff
+                }
+
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (delivered) throw java.io.IOException("simulated interrupted backup read")
+                    delivered = true
+                    buffer[offset] = bytes[0]
+                    return 1
+                }
+            }
+
+        val encryptedOutput = ByteArrayOutputStream().apply { write(byteArrayOf(21, 22)) }
+        assertThrows(java.io.IOException::class.java) {
+            BackupEncryption.encryptStream(
+                interruptedAfterPrefix(plaintext), encryptedOutput, "correct-password".toCharArray()
+            )
+        }
+        assertArrayEquals(byteArrayOf(21, 22), encryptedOutput.toByteArray())
+
+        val decryptedOutput = ByteArrayOutputStream().apply { write(byteArrayOf(31, 32, 33)) }
+        assertThrows(java.io.IOException::class.java) {
+            BackupEncryption.decryptStream(
+                interruptedAfterPrefix(encrypted), decryptedOutput, "correct-password".toCharArray()
+            )
+        }
+        assertArrayEquals(byteArrayOf(31, 32, 33), decryptedOutput.toByteArray())
+    }
+
+    @Test
     fun streamEncryptionAndDecryptionRoundTrip() {
         val plain = "VolgaTrail protected backup".toByteArray()
         val encrypted = ByteArrayOutputStream()
