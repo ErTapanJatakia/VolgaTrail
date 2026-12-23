@@ -5,7 +5,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -36,6 +35,7 @@ object BackupEncryption {
     fun encrypt(plaintext: ByteArray, password: CharArray): ByteArray {
         require(plaintext.size <= MAX_PLAINTEXT_BYTES) { "Backup exceeds the 10 MB safety limit" }
         require(password.size >= 8) { "Backup password must contain at least 8 characters" }
+
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
         val header = ByteBuffer.allocate(HEADER_BYTES).order(ByteOrder.BIG_ENDIAN)
@@ -45,13 +45,14 @@ object BackupEncryption {
             .put(salt)
             .put(iv)
             .array()
-        val key = deriveKey(password, salt, ITERATIONS)
-        return try {
+        var keyBytes: ByteArray? = null
+        try {
+            keyBytes = deriveKeyBytes(password, salt, ITERATIONS)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
             cipher.updateAAD(header)
             val encrypted = cipher.doFinal(plaintext)
-            try {
+            return try {
                 ByteArrayOutputStream(header.size + encrypted.size).apply {
                     write(header)
                     write(encrypted)
@@ -60,10 +61,10 @@ object BackupEncryption {
                 encrypted.fill(0)
             }
         } finally {
+            keyBytes?.fill(0)
             header.fill(0)
             salt.fill(0)
             iv.fill(0)
-            key.encoded.fill(0)
         }
     }
 
@@ -73,23 +74,32 @@ object BackupEncryption {
         require(envelope.size in (HEADER_BYTES + 16)..(HEADER_BYTES + MAX_PLAINTEXT_BYTES + 16)) {
             "Encrypted backup has an invalid size"
         }
+
         val header = envelope.copyOfRange(0, HEADER_BYTES)
-        val buffer = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
-        val magic = ByteArray(4).also(buffer::get).toString(Charsets.US_ASCII)
-        require(magic == MAGIC) { "This is not a VolgaTrail encrypted backup" }
-        require(buffer.get() == VERSION) { "Encrypted backup version is not supported" }
-        val iterations = buffer.int
-        require(iterations in MIN_ITERATIONS..MAX_ITERATIONS) { "Encrypted backup uses unsafe key-derivation settings" }
-        val salt = ByteArray(SALT_BYTES).also(buffer::get)
-        val iv = ByteArray(IV_BYTES).also(buffer::get)
-        val key = deriveKey(password, salt, iterations)
-        return try {
+        var salt: ByteArray? = null
+        var iv: ByteArray? = null
+        var keyBytes: ByteArray? = null
+        try {
+            val buffer = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
+            val magic = ByteArray(4).also(buffer::get).toString(Charsets.US_ASCII)
+            require(magic == MAGIC) { "This is not a VolgaTrail encrypted backup" }
+            require(buffer.get() == VERSION) { "Encrypted backup version is not supported" }
+            val iterations = buffer.int
+            require(iterations in MIN_ITERATIONS..MAX_ITERATIONS) {
+                "Encrypted backup uses unsafe key-derivation settings"
+            }
+            salt = ByteArray(SALT_BYTES).also(buffer::get)
+            iv = ByteArray(IV_BYTES).also(buffer::get)
+            keyBytes = deriveKeyBytes(password, salt, iterations)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
             cipher.updateAAD(header)
-            cipher.doFinal(envelope, HEADER_BYTES, envelope.size - HEADER_BYTES)
+            return cipher.doFinal(envelope, HEADER_BYTES, envelope.size - HEADER_BYTES)
         } finally {
-            key.encoded.fill(0)
+            keyBytes?.fill(0)
+            salt?.fill(0)
+            iv?.fill(0)
+            header.fill(0)
         }
     }
 
@@ -160,18 +170,15 @@ object BackupEncryption {
             }
             return output.takeBytesAndWipe()
         } finally {
-            // Clear both the reusable read buffer and the output stream's backing storage.
             buffer.fill(0)
             output.wipe()
         }
     }
 
-    private fun deriveKey(password: CharArray, salt: ByteArray, iterations: Int): SecretKeySpec {
+    private fun deriveKeyBytes(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
         val spec = PBEKeySpec(password, salt, iterations, KEY_BITS)
         return try {
-            val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(spec).encoded
-            SecretKeySpec(bytes, "AES").also { bytes.fill(0) }
+            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         } finally {
             spec.clearPassword()
         }
