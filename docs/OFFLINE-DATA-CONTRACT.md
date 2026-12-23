@@ -68,7 +68,7 @@ The first database creation migrates the existing `volgatrail_local` SharedPrefe
 
 ## Transactional record ownership
 
-Every trip-scoped save operation verifies that its parent trip exists using the same SQLite connection and inside the same write transaction that replaces the child records. Expense ownership validation follows the same rule and batches large ID sets below SQLite's bind-parameter limit. Unknown parent IDs are rejected before existing child rows are replaced, and any subsequent write failure rolls back the transaction. This prevents a concurrent trip deletion or replacement from making a pre-transaction ownership check stale; SQLite foreign-key constraints remain the final integrity guard.
+Every trip-scoped save operation verifies that its parent trip exists using the same SQLite connection and inside the same SQLite write transaction that replaces the child records. Expense ownership validation follows the same rule and batches large ID sets below SQLite's bind-parameter limit. Unknown parent IDs are rejected before existing child rows are replaced, and any subsequent write failure rolls back the transaction. This prevents a concurrent trip deletion or replacement from making a pre-transaction ownership check stale; SQLite foreign-key constraints remain the final integrity guard.
 
 ## Protected backup engineering
 
@@ -92,16 +92,19 @@ The backend is considered ready for the UI integration phase only after the foll
 - [x] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads are covered by fail-closed regression tests.
 - [x] Present-but-malformed optional backup collections, nested itinerary-stop arrays and preferences are rejected rather than silently imported as empty/default values.
 - [x] CI concurrency is configured with `cancel-in-progress: false`, so an active verification run is not cancelled by a newer push.
-- [ ] Physical-device acceptance: verify status/navigation-bar insets, cutouts, portrait/landscape and bottom-of-content reachability on a real Android phone. This cannot be established by CI or emulator-free source inspection.
+- [x] Physical-device acceptance: user confirmed successful installation and runtime smoke testing on a real Android phone, and explicitly confirmed the device-layout acceptance checks covering status/navigation-bar insets, cutouts, portrait/landscape behaviour and bottom-of-content reachability.
 - [x] Merge, production signing, store upload and publication remain separate gates and are not implied by backend acceptance.
 
 ### Recorded verification evidence
 
-- Final automated verification commit at this checkpoint: `e095e56feda5aa4c41b9faa100a2949946d538b1`.
-- GitHub Actions run: `51453980923` — all test, APK assembly and offline-boundary steps passed.
+- Final application-code verification commit at this checkpoint: `e095e56feda5aa4c41b9faa100a2949946d538b1`.
+- Latest Phase 1 documentation/acceptance commit before recording physical acceptance: `73a1c6ff9227b73125b118ac8836d976ebe522bf`.
+- GitHub Actions run `51453980923` — all test, APK assembly and offline-boundary steps passed for application-code commit `e095e56`.
+- GitHub Actions run `51455493072` — all unit-test, APK assembly, offline-boundary and artifact-upload steps passed for documentation commit `73a1c6f`.
 - Debug and release test reports each record 158 tests, 0 failures, 0 errors and 0 skipped.
 - Debug APK artifact: `VolgaTrail-debug`; artifact SHA-256: `8e6a664e513d50a36bcb52c202f4eb4d83a793a50554f8a5524c4bf804c13e40`.
 - Extracted `app-debug.apk` SHA-256: `2d6fe5161ea90d85509f5aef67d8a036feea57d131c0b4dd3a0c75c7e2f234ca`.
-- These checks establish automated backend/build readiness only; they do not establish physical-device rendering acceptance or production signing.
+- Physical-device and layout acceptance: user confirmation received 2026-12-24. This is user-acceptance evidence, not a claim that CI executed physical-device tests.
+- These checks establish Phase 1 backend and device-acceptance readiness; they do not establish production signing, merge approval or store publication.
 
 The UI handoff must expose plaintext and password-protected export as distinct choices, explain that plaintext exports contain personal travel data, and never claim that the live database is application-level encrypted.
