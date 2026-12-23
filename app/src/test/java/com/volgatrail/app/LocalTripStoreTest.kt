@@ -157,13 +157,13 @@ class LocalTripStoreTest {
     }
 
     @Test
-    fun backupSizePreflightRejectsOversizedNullableTextBeforeMaterialisingRows() {
+    fun backupSizePreflightCountsUnassignedExpenseTextBeforeMaterialisingRows() {
         store.saveTrips(listOf(Trip(502L, "Valid trip", "Kazan", "", "", "")))
         store.saveExpenses(listOf(Expense(503L, "Valid expense", 10.0, null)))
         val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
         try {
-            // trip_id is intentionally nullable for unassigned expenses. The
-            // aggregate must still count text columns and reject oversized data.
+            // trip_id is intentionally nullable for unassigned expenses. Its
+            // text payload must still be counted by the aggregate preflight.
             db.execSQL(
                 "UPDATE expenses SET title = ? WHERE id = 503",
                 arrayOf("y".repeat(1_600_000))
