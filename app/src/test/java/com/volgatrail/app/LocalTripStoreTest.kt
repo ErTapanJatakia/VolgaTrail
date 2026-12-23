@@ -813,6 +813,70 @@ class LocalTripStoreTest {
 
 
     @Test
+    fun plaintextBackupPreviewValidatesCountsWithoutChangingLocalRecordsOrPreferences() {
+        store.saveTrips(listOf(Trip(1921L, "Existing trip", "Moscow", "", "", "")))
+        store.saveExpenses(listOf(Expense(1922L, "Existing expense", 300.0, 1921L)))
+        store.savePacking(listOf(PackingItem(1923L, "Existing passport", true)))
+        store.saveEnglish(true)
+
+        val incoming = """
+            {
+              "format": "volgatrail-backup",
+              "schemaVersion": 2,
+              "preferences": {"english": false, "packingInitialized": false},
+              "trips": [{"id": 1931, "name": "Preview trip", "destination": "Kazan",
+                         "startDate": "", "endDate": "", "notes": "", "itineraryStops": []}],
+              "expenses": [{"id": 1932, "title": "Preview ticket", "amount": 800.0, "tripId": 1931}],
+              "packingItems": [{"id": 1933, "label": "Preview charger", "packed": false}],
+              "itineraryEvents": [{"id": 1934, "tripId": 1931, "title": "Museum", "date": "2027-05-02"}]
+            }
+        """.trimIndent()
+
+        val preview = store.previewBackup(java.io.ByteArrayInputStream(incoming.toByteArray(Charsets.UTF_8)))
+
+        assertEquals(1, preview.tripsImported)
+        assertEquals(1, preview.expensesImported)
+        assertEquals(1, preview.packingItemsImported)
+        assertEquals(1, preview.itineraryEventsImported)
+        assertEquals(listOf(Trip(1921L, "Existing trip", "Moscow", "", "", "")), store.loadTrips())
+        assertEquals(listOf(Expense(1922L, "Existing expense", 300.0, 1921L)), store.loadExpenses())
+        assertEquals(listOf(PackingItem(1923L, "Existing passport", true)), store.loadPacking())
+        assertTrue(store.loadEnglish())
+        assertTrue(store.hasSavedPackingList())
+        assertTrue(store.loadItinerary(1921L).isEmpty())
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
+    fun encryptedBackupPreviewAuthenticatesAndValidatesWithoutChangingLocalData() {
+        store.saveTrips(listOf(Trip(1941L, "Protected existing trip", "Sochi", "", "", "")))
+        store.saveEnglish(true)
+        val password = "correct horse".toCharArray()
+        val plaintext = """
+            {"format":"volgatrail-backup","schemaVersion":1,
+             "trips":[],"expenses":[],"packingItems":[]}
+        """.trimIndent().toByteArray(Charsets.UTF_8)
+        val envelope = try {
+            BackupEncryption.encrypt(plaintext, password)
+        } finally {
+            plaintext.fill(0)
+        }
+
+        try {
+            val preview = store.previewEncryptedBackup(java.io.ByteArrayInputStream(envelope), password)
+            assertEquals(0, preview.tripsImported)
+            assertEquals(0, preview.expensesImported)
+            assertEquals(0, preview.packingItemsImported)
+            assertEquals("Protected existing trip", store.loadTrips().single().name)
+            assertTrue(store.loadEnglish())
+            assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+        } finally {
+            envelope.fill(0)
+            password.fill('\u0000')
+        }
+    }
+
+    @Test
     fun versionOneBackupRestoresLegacyRecordsAndAppliesDocumentedPreferenceDefaults() {
         store.saveTrips(listOf(Trip(1890L, "Replace me", "Old destination", "", "", "")))
         store.saveExpenses(listOf(Expense(1891L, "Old expense", 100.0, 1890L)))

@@ -703,6 +703,20 @@ class LocalTripStore(context: Context) : AutoCloseable {
         return input.use { importFrom(it) }
     }
 
+    /**
+     * Validates a plaintext backup without changing the local database.
+     * Use this to show an import summary and obtain confirmation before restore.
+     */
+    fun previewBackup(uri: Uri): BackupImportResult {
+        val input = appContext.contentResolver.openInputStream(uri)
+            ?: throw IOException("Unable to open the selected backup file")
+        return input.use { previewBackup(it) }
+    }
+
+    /** Stream overload for non-mutating plaintext backup validation. */
+    fun previewBackup(input: java.io.InputStream): BackupImportResult =
+        previewBackupTextForTest(readBackupUtf8(input))
+
     /** Stream overload with the same size and strict UTF-8 checks as document restore. */
     fun importFrom(input: java.io.InputStream): BackupImportResult =
         importBackupTextForTest(readBackupUtf8(input))
@@ -713,6 +727,33 @@ class LocalTripStore(context: Context) : AutoCloseable {
         val input = appContext.contentResolver.openInputStream(uri)
             ?: throw IOException("Unable to open the selected encrypted backup")
         return input.use { importEncryptedFrom(it, password) }
+    }
+
+    /**
+     * Authenticates and validates an encrypted backup without changing local data.
+     * The password is used only for this operation and is never retained by the store.
+     */
+    @Throws(IOException::class, IllegalArgumentException::class, java.security.GeneralSecurityException::class)
+    fun previewEncryptedBackup(uri: Uri, password: CharArray): BackupImportResult {
+        val input = appContext.contentResolver.openInputStream(uri)
+            ?: throw IOException("Unable to open the selected encrypted backup")
+        return input.use { previewEncryptedBackup(it, password) }
+    }
+
+    /** Stream overload for non-mutating authenticated encrypted-backup validation. */
+    fun previewEncryptedBackup(input: java.io.InputStream, password: CharArray): BackupImportResult {
+        val plaintext = WipingByteArrayOutputStream()
+        return try {
+            BackupEncryption.decryptStream(input, plaintext, password)
+            val bytes = plaintext.takeBytesAndWipe()
+            try {
+                previewBackupTextForTest(decodeBackupUtf8(bytes))
+            } finally {
+                bytes.fill(0)
+            }
+        } finally {
+            plaintext.wipe()
+        }
     }
 
     /** Stream overload authenticates the full envelope before parsing or changing local data. */
@@ -738,7 +779,13 @@ class LocalTripStore(context: Context) : AutoCloseable {
         throw IllegalArgumentException("The backup contains malformed or missing data", error)
     }
 
-    private fun importBackupText(jsonText: String): BackupImportResult {
+    internal fun previewBackupTextForTest(jsonText: String): BackupImportResult = try {
+        importBackupText(jsonText, applyRestore = false)
+    } catch (error: JSONException) {
+        throw IllegalArgumentException("The backup contains malformed or missing data", error)
+    }
+
+    private fun importBackupText(jsonText: String, applyRestore: Boolean = true): BackupImportResult {
         val root = try {
             JSONObject(jsonText)
         } catch (error: JSONException) {
@@ -871,7 +918,9 @@ class LocalTripStore(context: Context) : AutoCloseable {
         val english = preferences?.optionalBoolean("english", false) ?: false
         // Older backups did not record this UI state; preserve historical restore behaviour.
         val packingInitialized = preferences?.optionalBoolean("packingInitialized", true) ?: true
-        replaceAll(trips, expenses, packing, itinerary, segments, stays, documents, contacts, budgets, english, packingInitialized)
+        if (applyRestore) {
+            replaceAll(trips, expenses, packing, itinerary, segments, stays, documents, contacts, budgets, english, packingInitialized)
+        }
         return BackupImportResult(
             tripsImported = trips.size,
             expensesImported = expenses.size,
