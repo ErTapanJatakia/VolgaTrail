@@ -11,7 +11,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.volgatrail.app"
+        applicationId = "com.aistudio.volgatrail.vtra"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
