@@ -606,6 +606,40 @@ class BackupValidationTest {
     }
 
     @Test
+    fun integrityDiagnosticApiIsReadOnlyAcrossRepeatedChecks() {
+        store.saveTrips(listOf(Trip(1401L, "Read-only check", "Kazan", "", "", "")))
+        store.saveExpenses(listOf(Expense(1402L, "Train", 1200.0, 1401L)))
+        store.saveItinerary(1401L, listOf(ItineraryEvent(1403L, 1401L, "Museum", "2027-05-02")))
+        store.savePacking(listOf(PackingItem(1404L, "Passport", true)))
+        store.saveEnglish(true)
+
+        store.loadTrips()
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        fun snapshot(): List<Long> = buildList {
+            add(db.rawQuery("PRAGMA schema_version", null).use { it.moveToFirst(); it.getLong(0) })
+            add(db.rawQuery("PRAGMA user_version", null).use { it.moveToFirst(); it.getLong(0) })
+            listOf(
+                "trips", "itinerary_stops", "expenses", "packing_items", "itinerary_events",
+                "travel_segments", "accommodations", "travel_documents", "emergency_contacts",
+                "trip_budgets", "app_preferences"
+            ).forEach { table ->
+                add(db.rawQuery("SELECT COUNT(*) FROM $table", null).use { it.moveToFirst(); it.getLong(0) })
+            }
+        }
+
+        try {
+            val before = snapshot()
+            repeat(3) {
+                val report = store.verifyDatabaseIntegrity()
+                assertTrue(report.isHealthy)
+            }
+            assertEquals("Integrity diagnostics must not change rows or schema metadata", before, snapshot())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun restoredDatabasePassesSqliteIntegrityAndForeignKeyChecks() {
         val payload = backup(
             expenses = """[{"id":3,"title":"Train","amount":1200.0,"tripId":2}]""",
