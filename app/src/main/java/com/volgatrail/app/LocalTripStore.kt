@@ -742,8 +742,11 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
         require(root.has("format") && root.get("format") is String &&
             root.getString("format") == "volgatrail-backup") { "Unsupported backup file format" }
-        val suppliedDigest = root.optString("payloadSha256", "")
-        if (suppliedDigest.isNotBlank()) {
+        val suppliedDigest = if (root.has("payloadSha256")) root.optionalString("payloadSha256") else ""
+        if (root.has("payloadSha256")) {
+            require(suppliedDigest.matches(Regex("[0-9a-fA-F]{64}"))) {
+                "Backup checksum must be a 64-character SHA-256 hexadecimal string"
+            }
             root.remove("payloadSha256")
             val calculatedDigest = backupPayloadSha256(root.toString())
             require(suppliedDigest.equals(calculatedDigest, ignoreCase = true)) {
@@ -1193,8 +1196,8 @@ private class VolgaTrailDatabase(context: Context) :
                 "trips", null,
                 ContentValues().apply {
                     put("id", tripId); put("name", item.requiredString("name"))
-                    put("destination", item.requiredString("destination")); put("start_date", item.optString("start"))
-                    put("end_date", item.optString("end")); put("notes", item.optionalString("notes"))
+                    put("destination", item.requiredString("destination")); put("start_date", item.optionalString("start"))
+                    put("end_date", item.optionalString("end")); put("notes", item.optionalString("notes"))
                 }
             )
             val stops = item.optJSONArray("stops") ?: JSONArray()
