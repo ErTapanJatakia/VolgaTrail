@@ -47,7 +47,7 @@ The backup contains preferences, trips and their ordered stops, expenses, packin
 - Monetary amounts must be finite and positive.
 - Trip references must resolve to a trip in the same imported dataset.
 - Record IDs must be positive and unique within their record type.
-- Backup numeric fields must be actual JSON numbers, not numeric strings; IDs and ordering positions must be whole values within their supported integer ranges, and monetary values must be finite before domain validation.
+- Backup numeric fields must be actual JSON numbers, not numeric strings; IDs and ordering positions must be whole values within their supported integer ranges, and monetary values must be finite before domain validation. Required and optional text fields must be JSON strings, and boolean fields must be JSON booleans; the importer does not coerce strings, numbers or other JSON types into these values.
 - List queries use stable ID tie-breakers where user-visible ordering fields can be equal; transport segments are ordered by position and then ID, so repeated loads do not depend on SQLite's incidental row order. Trip-scoped query indexes cover itinerary date/time, transport position, document expiry, accommodation check-in and emergency-contact name ordering.
 - Currency codes must be recognised by the Android runtime's ISO 4217 currency catalogue, in addition to matching the three-letter uppercase syntax; unknown codes such as `ZZZ` are rejected by domain validation and the `LocalTripStore` save/import boundaries. A budget in a backup must include an explicit `currencyCode`; import never guesses a default currency for a missing field.
 
