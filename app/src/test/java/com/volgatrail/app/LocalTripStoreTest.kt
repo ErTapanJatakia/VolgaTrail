@@ -863,6 +863,18 @@ class LocalTripStoreTest {
         }
 
         try {
+            val wrongPassword = "incorrect password".toCharArray()
+            try {
+                store.previewEncryptedBackup(java.io.ByteArrayInputStream(envelope), wrongPassword)
+                throw AssertionError("Encrypted preview must reject an incorrect password")
+            } catch (_: java.security.GeneralSecurityException) {
+                // Authentication must fail before any restore operation is possible.
+            } finally {
+                wrongPassword.fill('\\u0000')
+            }
+            assertEquals("Protected existing trip", store.loadTrips().single().name)
+            assertTrue(store.loadEnglish())
+
             val preview = store.previewEncryptedBackup(java.io.ByteArrayInputStream(envelope), password)
             assertEquals(0, preview.tripsImported)
             assertEquals(0, preview.expensesImported)
