@@ -59,7 +59,7 @@ The first database creation migrates the existing `volgatrail_local` SharedPrefe
 
 ## Transactional record ownership
 
-Every trip-scoped save operation verifies that its parent trip exists using the same SQLite connection and inside the same write transaction that replaces the child records. Expense ownership validation follows the same rule and batches large ID sets below SQLite's bind-parameter limit. This prevents a concurrent trip deletion or replacement from making a pre-transaction ownership check stale; SQLite foreign-key constraints remain the final integrity guard.
+Every trip-scoped save operation verifies that its parent trip exists using the same SQLite connection and inside the same write transaction that replaces the child records. Expense ownership validation follows the same rule and batches large ID sets below SQLite's bind-parameter limit. Unknown parent IDs are rejected before existing child rows are replaced, and any subsequent write failure rolls back the transaction. This prevents a concurrent trip deletion or replacement from making a pre-transaction ownership check stale; SQLite foreign-key constraints remain the final integrity guard.
 
 ## Protected backup engineering
 

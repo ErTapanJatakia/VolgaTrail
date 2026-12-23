@@ -1027,4 +1027,33 @@ class BackupValidationTest {
         assertTrue(store.verifyDatabaseIntegrity().isHealthy)
     }
 
+
+    @Test
+    fun invalidTripOwnershipIsRejectedBeforeReplacingExistingRecords() {
+        val existingTrip = Trip(1L, "Existing trip", "Kazan", "", "", "")
+        store.saveTrips(listOf(existingTrip))
+        store.saveExpenses(listOf(Expense(2L, "Existing expense", 25.0, 1L)))
+        store.saveItinerary(1L, listOf(ItineraryEvent(3L, 1L, "Existing event", "2027-05-01")))
+        store.saveTripBudget(TripBudget(4L, 1L, "RUB", 500.0))
+
+        val expenseFailure = runCatching {
+            store.saveExpenses(listOf(Expense(5L, "Invalid reference", 40.0, 999_999L)))
+        }.exceptionOrNull()
+        assertTrue("Unknown expense trip references must be rejected", expenseFailure is IllegalArgumentException)
+        assertEquals(listOf(Expense(2L, "Existing expense", 25.0, 1L)), store.loadExpenses())
+
+        val itineraryFailure = runCatching {
+            store.saveItinerary(999_999L, emptyList())
+        }.exceptionOrNull()
+        assertTrue("Unknown itinerary parent trips must be rejected", itineraryFailure is IllegalArgumentException)
+        assertEquals(listOf(ItineraryEvent(3L, 1L, "Existing event", "2027-05-01")), store.loadItinerary(1L))
+
+        val budgetFailure = runCatching {
+            store.saveTripBudget(TripBudget(6L, 999_999L, "RUB", 700.0))
+        }.exceptionOrNull()
+        assertTrue("Unknown budget parent trips must be rejected", budgetFailure is IllegalArgumentException)
+        assertEquals(TripBudget(4L, 1L, "RUB", 500.0), store.loadTripBudget(1L))
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
 }
