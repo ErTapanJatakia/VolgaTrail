@@ -250,6 +250,12 @@ class BackupValidationTest {
         assertRejectedWithoutReplacement(
             backup(trips = """[{"id":9223372036854775808,"name":"Incoming","destination":"Kazan","itineraryStops":[]}]""")
         )
+        assertRejectedWithoutReplacement(
+            backup(packing = """[{"id":4,"label":"Passport","packed":"true"}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(trips = """[{"id":2,"name":"Incoming","destination":"Kazan","notes":7,"itineraryStops":[]}]""")
+        )
     }
 
     @Test
