@@ -902,6 +902,23 @@ class BackupValidationTest {
     }
 
     @Test
+    fun integrityDiagnosticCompletesSnapshotAndReleasesConnectionForWrites() {
+        store.saveTrips(listOf(Trip(9911L, "Diagnostic lifecycle", "Kazan", "", "", "")))
+
+        val report = store.verifyDatabaseIntegrity()
+
+        assertTrue(report.isHealthy)
+        // The diagnostic's transaction must always end, including on the normal
+        // success path, so subsequent persistence operations remain available.
+        store.saveExpenses(listOf(Expense(9912L, "Post-diagnostic write", 25.0, 9911L)))
+        assertEquals(
+            listOf(Expense(9912L, "Post-diagnostic write", 25.0, 9911L)),
+            store.loadExpenses()
+        )
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
     fun integrityDiagnosticApiDetectsForeignKeyViolations() {
         // Initialise the helper/schema first, then deliberately bypass FK enforcement
         // on a separate connection to model a damaged or externally modified database.
