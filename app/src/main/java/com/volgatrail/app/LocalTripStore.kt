@@ -312,11 +312,17 @@ class LocalTripStore(context: Context) : AutoCloseable {
         val uniqueIds = ids.toSet()
         if (uniqueIds.isEmpty()) return
         val placeholders = uniqueIds.joinToString(",") { "?" }
-        val count = db.rawQuery(
-            "SELECT COUNT(*) FROM trips WHERE id IN ($placeholders)",
-            uniqueIds.map(Long::toString).toTypedArray()
-        ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
-        require(count == uniqueIds.size) { "Every travel record must reference an existing trip" }
+        // Stay below SQLite's bind-parameter ceiling even when a bulk expense
+        // replacement references a very large number of distinct trips.
+        var found = 0
+        uniqueIds.toList().chunked(900).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            found += db.rawQuery(
+                "SELECT COUNT(*) FROM trips WHERE id IN ($placeholders)",
+                chunk.map(Long::toString).toTypedArray()
+            ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
+        }
+        require(found == uniqueIds.size) { "Every travel record must reference an existing trip" }
     }
 
     fun loadItinerary(tripId: Long): List<ItineraryEvent> =

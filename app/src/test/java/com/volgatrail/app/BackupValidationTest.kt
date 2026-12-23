@@ -1010,4 +1010,21 @@ class BackupValidationTest {
         assertTrue(store.verifyDatabaseIntegrity().isHealthy)
     }
 
+
+    @Test
+    fun bulkExpenseOwnershipValidationStaysWithinSqliteBindParameterLimits() {
+        val trips = (1L..1_005L).map { id ->
+            Trip(2_000L + id, "Trip $id", "Moscow", "", "", "")
+        }
+        store.saveTrips(trips)
+
+        val expenses = trips.mapIndexed { index, trip ->
+            Expense(4_000L + index, "Expense $index", 10.0, trip.id)
+        }
+        store.saveExpenses(expenses)
+
+        assertEquals(1_005, store.loadExpenses().size)
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
 }
