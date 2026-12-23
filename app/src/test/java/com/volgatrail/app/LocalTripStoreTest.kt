@@ -813,6 +813,27 @@ class LocalTripStoreTest {
 
 
 
+
+    @Test
+    fun invalidUtf8PlaintextPreviewIsRejectedWithoutChangingLocalData() {
+        store.saveTrips(listOf(Trip(1971L, "UTF-8 guard trip", "Kirov", "", "", "")))
+        store.saveExpenses(listOf(Expense(1972L, "Protected expense", 88.0, 1971L)))
+        store.saveEnglish(true)
+
+        val invalidUtf8 = byteArrayOf(0x7B, 0x22, 0xC3.toByte(), 0x28, 0x7D)
+        try {
+            store.previewBackup(java.io.ByteArrayInputStream(invalidUtf8))
+            throw AssertionError("Malformed UTF-8 must be rejected before JSON parsing")
+        } catch (_: IllegalArgumentException) {
+            // Strict UTF-8 decoder fails closed.
+        }
+
+        assertEquals(listOf(Trip(1971L, "UTF-8 guard trip", "Kirov", "", "", "")), store.loadTrips())
+        assertEquals(listOf(Expense(1972L, "Protected expense", 88.0, 1971L)), store.loadExpenses())
+        assertTrue(store.loadEnglish())
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
     @Test
     fun malformedPlaintextPreviewFailsClosedAndPreservesExistingData() {
         store.saveTrips(listOf(Trip(1951L, "Keep trip", "Perm", "", "", "")))
