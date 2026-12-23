@@ -231,6 +231,28 @@ class BackupValidationTest {
     }
 
     @Test
+    fun malformedNumericBackupFieldsAreRejectedWithoutReplacement() {
+        assertRejectedWithoutReplacement(
+            backup(trips = """[{"id":"2","name":"Incoming","destination":"Kazan","itineraryStops":[]}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(expenses = """[{"id":3,"title":"Train","amount":"1200.0"}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(expenses = """[{"id":3,"title":"Train","amount":1200.0,"tripId":2.5}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(itinerary = """[{"id":5,"tripId":2,"title":"Museum","date":"2027-05-02","position":"1"}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(budgets = """[{"id":10,"tripId":2,"currencyCode":"RUB","plannedAmount":"5000.0"}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(trips = """[{"id":9223372036854775808,"name":"Incoming","destination":"Kazan","itineraryStops":[]}]""")
+        )
+    }
+
+    @Test
     fun malformedOptionalCollectionsAndPreferencesAreRejectedWithoutReplacement() {
         listOf("itineraryEvents", "travelSegments", "accommodations", "travelDocuments", "emergencyContacts", "tripBudgets").forEach { key ->
             val malformed = backup().replace("\"$key\":[]", "\"$key\":{}")
