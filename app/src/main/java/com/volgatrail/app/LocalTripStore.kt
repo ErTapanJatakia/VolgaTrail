@@ -41,18 +41,22 @@ data class BackupImportResult(
 
 private class WipingByteArrayOutputStream(
     private val maxCapacity: Int = MAX_BACKUP_BYTES
-) {
+) : java.io.OutputStream() {
     private var buffer = ByteArray(minOf(32 * 1024, maxCapacity))
     private var count = 0
 
+    init {
+        require(maxCapacity > 0) { "Maximum backup capacity must be positive" }
+    }
+
     fun size(): Int = count
 
-    fun write(value: Int) {
+    override fun write(value: Int) {
         ensureCapacity(count + 1)
         buffer[count++] = value.toByte()
     }
 
-    fun write(bytes: ByteArray, offset: Int, length: Int) {
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
         require(offset >= 0 && length >= 0 && offset <= bytes.size - length) {
             "Invalid backup buffer range"
         }
