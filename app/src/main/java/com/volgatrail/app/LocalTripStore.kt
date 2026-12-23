@@ -549,91 +549,146 @@ class LocalTripStore(context: Context) : AutoCloseable {
         val db = helper.readableDatabase
         db.beginTransactionNonExclusive()
         try {
-        ensureBackupRowsFitCursorWindow(db)
-        val trips = loadTrips()
-        val root = JSONObject()
-            .put("format", "volgatrail-backup")
-            .put("schemaVersion", BACKUP_SCHEMA_VERSION)
-            .put("exportId", UUID.randomUUID().toString())
-            .put("exportedAtEpochMillis", System.currentTimeMillis())
-            .put("preferences", JSONObject()
-                .put("english", loadEnglish())
-                .put("packingInitialized", hasSavedPackingList()))
-            .put("trips", JSONArray().apply {
-                trips.forEach { trip ->
-                    put(
-                        JSONObject()
+            ensureBackupRowsFitCursorWindow(db)
+            val trips = loadTrips()
+
+            // Read each trip-owned category once, in the same SQLite snapshot.
+            // Ordering starts with trip_id (the trips INTEGER PRIMARY KEY/rowid),
+            // then exactly matches each trip-scoped loader's stable ordering.
+            val itineraryEvents = db.rawQuery(
+                "SELECT id, trip_id, title, date, start_time, end_time, location, notes, position FROM itinerary_events ORDER BY trip_id, date, start_time, position, id",
+                null
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(ItineraryEvent(
+                    cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                    cursor.getString(4), cursor.getString(5), cursor.getString(6), cursor.getString(7), cursor.getInt(8)
+                )) }
+            }
+            val travelSegments = db.rawQuery(
+                "SELECT id, trip_id, type, provider, origin, destination, departure_at, arrival_at, booking_reference, notes, position FROM travel_segments ORDER BY trip_id, position, id",
+                null
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(TravelSegment(
+                    cursor.getLong(0), cursor.getLong(1), TravelSegmentType.valueOf(cursor.getString(2)),
+                    cursor.getString(3), cursor.getString(4), cursor.getString(5), cursor.getString(6),
+                    cursor.getString(7), cursor.getString(8), cursor.getString(9), cursor.getInt(10)
+                )) }
+            }
+            val accommodations = db.rawQuery(
+                "SELECT id, trip_id, name, address, check_in_date, check_out_date, booking_reference, contact, notes FROM accommodations ORDER BY trip_id, check_in_date, id",
+                null
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(Accommodation(
+                    cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                    cursor.getString(4), cursor.getString(5), cursor.getString(6), cursor.getString(7), cursor.getString(8)
+                )) }
+            }
+            val travelDocuments = db.rawQuery(
+                "SELECT id, trip_id, title, document_type, issuer, expiry_date, reminder_notes FROM travel_documents ORDER BY trip_id, expiry_date, id",
+                null
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(TravelDocument(
+                    cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                    cursor.getString(4), cursor.getString(5), cursor.getString(6)
+                )) }
+            }
+            val emergencyContacts = db.rawQuery(
+                "SELECT id, trip_id, name, relationship, phone, notes FROM emergency_contacts ORDER BY trip_id, name, id",
+                null
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(EmergencyContact(
+                    cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3),
+                    cursor.getString(4), cursor.getString(5)
+                )) }
+            }
+            val tripBudgets = db.rawQuery(
+                "SELECT id, trip_id, currency_code, planned_amount FROM trip_budgets ORDER BY trip_id, id",
+                null
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(TripBudget(
+                    cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getDouble(3)
+                )) }
+            }
+
+            val root = JSONObject()
+                .put("format", "volgatrail-backup")
+                .put("schemaVersion", BACKUP_SCHEMA_VERSION)
+                .put("exportId", UUID.randomUUID().toString())
+                .put("exportedAtEpochMillis", System.currentTimeMillis())
+                .put("preferences", JSONObject()
+                    .put("english", loadEnglish())
+                    .put("packingInitialized", hasSavedPackingList()))
+                .put("trips", JSONArray().apply {
+                    trips.forEach { trip ->
+                        put(JSONObject()
                             .put("id", trip.id)
                             .put("name", trip.name)
                             .put("destination", trip.destination)
                             .put("startDate", trip.startDate)
                             .put("endDate", trip.endDate)
                             .put("notes", trip.notes)
-                            .put("itineraryStops", JSONArray(trip.itineraryStops))
-                    )
-                }
-            })
-            .put("expenses", JSONArray().apply {
-                loadExpenses().forEach { expense ->
-                    put(
-                        JSONObject()
+                            .put("itineraryStops", JSONArray(trip.itineraryStops)))
+                    }
+                })
+                .put("expenses", JSONArray().apply {
+                    loadExpenses().forEach { expense ->
+                        put(JSONObject()
                             .put("id", expense.id)
                             .put("title", expense.title)
                             .put("amount", expense.amount)
-                            .put("tripId", expense.tripId ?: JSONObject.NULL)
-                    )
-                }
-            })
-            .put("packingItems", JSONArray().apply {
-                loadPacking().forEach { item ->
-                    put(JSONObject().put("id", item.id).put("label", item.label).put("packed", item.packed))
-                }
-            })
-            .put("itineraryEvents", JSONArray().apply {
-                trips.forEach { trip -> loadItinerary(trip.id).forEach { item ->
-                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
-                        .put("date", item.date).put("startTime", item.startTime).put("endTime", item.endTime)
-                        .put("location", item.location).put("notes", item.notes).put("position", item.position))
-                } }
-            })
-            .put("travelSegments", JSONArray().apply {
-                trips.forEach { trip -> loadTravelSegments(trip.id).forEach { item ->
-                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("type", item.type.name)
-                        .put("provider", item.provider).put("origin", item.origin).put("destination", item.destination)
-                        .put("departureAt", item.departureAt).put("arrivalAt", item.arrivalAt)
-                        .put("bookingReference", item.bookingReference).put("notes", item.notes).put("position", item.position))
-                } }
-            })
-            .put("accommodations", JSONArray().apply {
-                trips.forEach { trip -> loadAccommodations(trip.id).forEach { item ->
-                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
-                        .put("address", item.address).put("checkInDate", item.checkInDate).put("checkOutDate", item.checkOutDate)
-                        .put("bookingReference", item.bookingReference).put("contact", item.contact).put("notes", item.notes))
-                } }
-            })
-            .put("travelDocuments", JSONArray().apply {
-                trips.forEach { trip -> loadTravelDocuments(trip.id).forEach { item ->
-                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
-                        .put("documentType", item.documentType).put("issuer", item.issuer)
-                        .put("expiryDate", item.expiryDate).put("reminderNotes", item.reminderNotes))
-                } }
-            })
-            .put("emergencyContacts", JSONArray().apply {
-                trips.forEach { trip -> loadEmergencyContacts(trip.id).forEach { item ->
-                    put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
-                        .put("relationship", item.relationship).put("phone", item.phone).put("notes", item.notes))
-                } }
-            })
-            .put("tripBudgets", JSONArray().apply {
-                trips.forEach { trip -> loadTripBudget(trip.id)?.let { item ->
-                    put(JSONObject().put("id", item.id).put("tripId", item.tripId)
-                        .put("currencyCode", item.currencyCode).put("plannedAmount", item.plannedAmount))
-                } }
-            })
+                            .put("tripId", expense.tripId ?: JSONObject.NULL))
+                    }
+                })
+                .put("packingItems", JSONArray().apply {
+                    loadPacking().forEach { item ->
+                        put(JSONObject().put("id", item.id).put("label", item.label).put("packed", item.packed))
+                    }
+                })
+                .put("itineraryEvents", JSONArray().apply {
+                    itineraryEvents.forEach { item ->
+                        put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
+                            .put("date", item.date).put("startTime", item.startTime).put("endTime", item.endTime)
+                            .put("location", item.location).put("notes", item.notes).put("position", item.position))
+                    }
+                })
+                .put("travelSegments", JSONArray().apply {
+                    travelSegments.forEach { item ->
+                        put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("type", item.type.name)
+                            .put("provider", item.provider).put("origin", item.origin).put("destination", item.destination)
+                            .put("departureAt", item.departureAt).put("arrivalAt", item.arrivalAt)
+                            .put("bookingReference", item.bookingReference).put("notes", item.notes).put("position", item.position))
+                    }
+                })
+                .put("accommodations", JSONArray().apply {
+                    accommodations.forEach { item ->
+                        put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
+                            .put("address", item.address).put("checkInDate", item.checkInDate).put("checkOutDate", item.checkOutDate)
+                            .put("bookingReference", item.bookingReference).put("contact", item.contact).put("notes", item.notes))
+                    }
+                })
+                .put("travelDocuments", JSONArray().apply {
+                    travelDocuments.forEach { item ->
+                        put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("title", item.title)
+                            .put("documentType", item.documentType).put("issuer", item.issuer)
+                            .put("expiryDate", item.expiryDate).put("reminderNotes", item.reminderNotes))
+                    }
+                })
+                .put("emergencyContacts", JSONArray().apply {
+                    emergencyContacts.forEach { item ->
+                        put(JSONObject().put("id", item.id).put("tripId", item.tripId).put("name", item.name)
+                            .put("relationship", item.relationship).put("phone", item.phone).put("notes", item.notes))
+                    }
+                })
+                .put("tripBudgets", JSONArray().apply {
+                    tripBudgets.forEach { item ->
+                        put(JSONObject().put("id", item.id).put("tripId", item.tripId)
+                            .put("currencyCode", item.currencyCode).put("plannedAmount", item.plannedAmount))
+                    }
+                })
 
-        root.put("payloadSha256", backupPayloadSha256(root.toString()))
-        db.setTransactionSuccessful()
-        return root
+            root.put("payloadSha256", backupPayloadSha256(root.toString()))
+            db.setTransactionSuccessful()
+            return root
         } finally {
             db.endTransaction()
         }
