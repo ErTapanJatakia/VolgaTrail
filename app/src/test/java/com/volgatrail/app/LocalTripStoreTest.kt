@@ -813,6 +813,84 @@ class LocalTripStoreTest {
 
 
     @Test
+    fun versionOneBackupRestoresLegacyRecordsAndAppliesDocumentedPreferenceDefaults() {
+        store.saveTrips(listOf(Trip(1890L, "Replace me", "Old destination", "", "", "")))
+        store.saveExpenses(listOf(Expense(1891L, "Old expense", 100.0, 1890L)))
+        store.savePacking(listOf(PackingItem(1892L, "Old item", true)))
+        store.saveEnglish(true)
+
+        val legacy = """
+            {
+              "format": "volgatrail-backup",
+              "schemaVersion": 1,
+              "trips": [{
+                "id": 1901, "name": "Legacy trip", "destination": "Kazan",
+                "startDate": "", "endDate": "", "notes": "",
+                "itineraryStops": ["Railway station", "Hotel"]
+              }],
+              "expenses": [{"id": 1902, "title": "Rail ticket", "amount": 750.0, "tripId": 1901}],
+              "packingItems": [{"id": 1903, "label": "Passport", "packed": true}]
+            }
+        """.trimIndent()
+
+        val result = store.importBackupTextForTest(legacy)
+
+        assertEquals(1, result.tripsImported)
+        assertEquals(1, result.expensesImported)
+        assertEquals(1, result.packingItemsImported)
+        assertEquals(0, result.itineraryEventsImported)
+        assertEquals(listOf(Trip(1901L, "Legacy trip", "Kazan", "", "", "", listOf("Railway station", "Hotel"))), store.loadTrips())
+        assertEquals(listOf(Expense(1902L, "Rail ticket", 750.0, 1901L)), store.loadExpenses())
+        assertEquals(listOf(PackingItem(1903L, "Passport", true)), store.loadPacking())
+        assertFalse(store.loadEnglish())
+        assertTrue(store.hasSavedPackingList())
+        assertTrue(store.loadItinerary(1901L).isEmpty())
+        assertTrue(store.loadTravelSegments(1901L).isEmpty())
+        assertTrue(store.loadAccommodations(1901L).isEmpty())
+        assertTrue(store.loadTravelDocuments(1901L).isEmpty())
+        assertTrue(store.loadEmergencyContacts(1901L).isEmpty())
+        assertEquals(null, store.loadTripBudget(1901L))
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
+    fun versionTwoBackupMayOmitNewerRecordArraysWithoutLosingLegacyData() {
+        val backup = """
+            {
+              "format": "volgatrail-backup",
+              "schemaVersion": 2,
+              "preferences": {"english": true, "packingInitialized": false},
+              "trips": [{
+                "id": 1911, "name": "Version two trip", "destination": "Sochi",
+                "startDate": "", "endDate": "", "notes": "",
+                "itineraryStops": ["Airport"]
+              }],
+              "expenses": [{"id": 1912, "title": "Taxi", "amount": 420.0, "tripId": 1911}],
+              "packingItems": [{"id": 1913, "label": "Charger", "packed": false}]
+            }
+        """.trimIndent()
+
+        val result = store.importBackupTextForTest(backup)
+
+        assertEquals(1, result.tripsImported)
+        assertEquals(1, result.expensesImported)
+        assertEquals(1, result.packingItemsImported)
+        assertEquals(0, result.itineraryEventsImported)
+        assertEquals(0, result.travelSegmentsImported)
+        assertEquals(0, result.accommodationsImported)
+        assertEquals(0, result.travelDocumentsImported)
+        assertEquals(0, result.emergencyContactsImported)
+        assertEquals(0, result.budgetsImported)
+        assertEquals("Version two trip", store.loadTrips().single().name)
+        assertEquals(listOf(Expense(1912L, "Taxi", 420.0, 1911L)), store.loadExpenses())
+        assertEquals(listOf(PackingItem(1913L, "Charger", false)), store.loadPacking())
+        assertTrue(store.loadEnglish())
+        assertFalse(store.hasSavedPackingList())
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+
+    @Test
     fun databaseFailureDuringRestoreRollsBackAllEarlierWrites() {
         store.saveTrips(listOf(Trip(901L, "Original data", "Sochi", "", "", "")))
         val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
