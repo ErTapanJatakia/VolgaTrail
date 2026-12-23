@@ -767,9 +767,9 @@ class LocalTripStore(context: Context) : AutoCloseable {
                 id = item.requiredLong("id"),
                 name = item.getString("name"),
                 destination = item.getString("destination"),
-                startDate = item.optString("startDate"),
-                endDate = item.optString("endDate"),
-                notes = item.optString("notes"),
+                startDate = item.optionalString("startDate"),
+                endDate = item.optionalString("endDate"),
+                notes = item.optionalString("notes"),
                 itineraryStops = (0 until stopsJson.length()).map { stopsJson.getString(it) }
             )
         }
@@ -804,34 +804,34 @@ class LocalTripStore(context: Context) : AutoCloseable {
         val packingJson = root.getJSONArray("packingItems")
         val packing = (0 until packingJson.length()).map { index ->
             val item = packingJson.getJSONObject(index)
-            PackingItem(item.requiredLong("id"), item.getString("label"), item.getBoolean("packed"))
+            PackingItem(item.requiredLong("id"), item.getString("label"), item.requiredBoolean("packed"))
         }
         require(packing.map { it.id }.distinct().size == packing.size) { "Backup contains duplicate packing IDs" }
         require(packing.all { it.id > 0 && it.label.isNotBlank() }) { "Backup contains an invalid packing item" }
 
         val itinerary = root.optionalArray("itineraryEvents").toRecords { item -> ItineraryEvent(
             item.requiredLong("id"), item.requiredLong("tripId"), item.getString("title"), item.getString("date"),
-            item.optString("startTime"), item.optString("endTime"), item.optString("location"),
-            item.optString("notes"), item.optionalInt("position", 0)
+            item.optionalString("startTime"), item.optionalString("endTime"), item.optionalString("location"),
+            item.optionalString("notes"), item.optionalInt("position", 0)
         ) }
         val segments = root.optionalArray("travelSegments").toRecords { item -> TravelSegment(
             item.requiredLong("id"), item.requiredLong("tripId"), TravelSegmentType.valueOf(item.getString("type")),
-            item.optString("provider"), item.getString("origin"), item.getString("destination"),
-            item.optString("departureAt"), item.optString("arrivalAt"), item.optString("bookingReference"),
-            item.optString("notes"), item.optionalInt("position", 0)
+            item.optionalString("provider"), item.getString("origin"), item.getString("destination"),
+            item.optionalString("departureAt"), item.optionalString("arrivalAt"), item.optionalString("bookingReference"),
+            item.optionalString("notes"), item.optionalInt("position", 0)
         ) }
         val stays = root.optionalArray("accommodations").toRecords { item -> Accommodation(
-            item.requiredLong("id"), item.requiredLong("tripId"), item.getString("name"), item.optString("address"),
-            item.optString("checkInDate"), item.optString("checkOutDate"), item.optString("bookingReference"),
-            item.optString("contact"), item.optString("notes")
+            item.requiredLong("id"), item.requiredLong("tripId"), item.getString("name"), item.optionalString("address"),
+            item.optionalString("checkInDate"), item.optionalString("checkOutDate"), item.optionalString("bookingReference"),
+            item.optionalString("contact"), item.optionalString("notes")
         ) }
         val documents = root.optionalArray("travelDocuments").toRecords { item -> TravelDocument(
-            item.requiredLong("id"), item.requiredLong("tripId"), item.getString("title"), item.optString("documentType"),
-            item.optString("issuer"), item.optString("expiryDate"), item.optString("reminderNotes")
+            item.requiredLong("id"), item.requiredLong("tripId"), item.getString("title"), item.optionalString("documentType"),
+            item.optionalString("issuer"), item.optionalString("expiryDate"), item.optionalString("reminderNotes")
         ) }
         val contacts = root.optionalArray("emergencyContacts").toRecords { item -> EmergencyContact(
-            item.requiredLong("id"), item.requiredLong("tripId"), item.getString("name"), item.optString("relationship"),
-            item.getString("phone"), item.optString("notes")
+            item.requiredLong("id"), item.requiredLong("tripId"), item.getString("name"), item.optionalString("relationship"),
+            item.getString("phone"), item.optionalString("notes")
         ) }
         val budgets = root.optionalArray("tripBudgets").toRecords { item -> TripBudget(
             item.requiredLong("id"), item.requiredLong("tripId"), item.getString("currencyCode"), item.requiredFiniteDouble("plannedAmount")
@@ -996,6 +996,19 @@ private fun JSONObject.requiredLong(name: String): Long {
     } catch (error: NumberFormatException) {
         throw IllegalArgumentException("Backup field '$name' must be a whole 64-bit integer", error)
     }
+}
+
+private fun JSONObject.optionalString(name: String, defaultValue: String = ""): String {
+    if (!has(name)) return defaultValue
+    require(!isNull(name)) { "Backup field '$name' must be a string" }
+    return get(name) as? String
+        ?: throw IllegalArgumentException("Backup field '$name' must be a string")
+}
+
+private fun JSONObject.requiredBoolean(name: String): Boolean {
+    val value = opt(name)
+    return value as? Boolean
+        ?: throw IllegalArgumentException("Backup field '$name' must be a boolean")
 }
 
 private fun JSONObject.requiredFiniteDouble(name: String): Double {
@@ -1172,7 +1185,7 @@ private class VolgaTrailDatabase(context: Context) :
                 ContentValues().apply {
                     put("id", tripId); put("name", item.getString("name"))
                     put("destination", item.getString("destination")); put("start_date", item.optString("start"))
-                    put("end_date", item.optString("end")); put("notes", item.optString("notes"))
+                    put("end_date", item.optString("end")); put("notes", item.optionalString("notes"))
                 }
             )
             val stops = item.optJSONArray("stops") ?: JSONArray()
@@ -1207,7 +1220,7 @@ private class VolgaTrailDatabase(context: Context) :
                 "packing_items", null,
                 ContentValues().apply {
                     put("id", item.requiredLong("id")); put("label", item.getString("label"))
-                    put("packed", if (item.getBoolean("packed")) 1 else 0)
+                    put("packed", if (item.requiredBoolean("packed")) 1 else 0)
                 }
             )
         }
