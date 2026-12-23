@@ -5,6 +5,7 @@
 - Application records are stored in the app-private SQLite database `volgatrail.db`.
 - The app does not need an account, network connection, remote API, or synchronisation service.
 - Backup and restore are explicit user actions against a document URI selected through Android's Storage Access Framework.
+- URI exports finish database reads, validation, serialization and (for encrypted backups) encryption before opening the destination. This protects an existing document from failures in those preparation steps. A provider I/O failure after opening or during writing can still leave a truncated or partial destination; the Storage Access Framework does not offer a portable atomic-replace guarantee. Prefer exporting to a new document and retain the previous known-good backup until the new file has been verified.
 - Export serializes the complete snapshot before opening the selected destination, avoiding premature truncation if database reads or serialization fail.
 - Android automatic backup is disabled. A backup exists only where the user deliberately saves it.
 - The current Storage Access Framework JSON export remains **plaintext** and includes personal travel details. Users should save it to a trusted location and avoid sharing it publicly. A SHA-256 payload checksum detects accidental corruption or incomplete edits, but it is not encryption and does not authenticate the backup against deliberate tampering.

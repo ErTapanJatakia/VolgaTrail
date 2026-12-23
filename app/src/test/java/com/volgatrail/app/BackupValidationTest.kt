@@ -750,6 +750,33 @@ class BackupValidationTest {
     }
 
     @Test
+    fun failingEncryptedOutputStreamDoesNotMutateLocalDatabase() {
+        store.saveTrips(listOf(Trip(1503L, "Encrypted export source", "Kazan", "", "", "preserve")))
+        val before = store.loadTrips()
+        val password = "correct horse".toCharArray()
+        val failingOutput = object : java.io.OutputStream() {
+            override fun write(value: Int) {
+                throw java.io.IOException("simulated encrypted destination failure")
+            }
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                throw java.io.IOException("simulated encrypted destination failure")
+            }
+        }
+
+        try {
+            store.exportEncryptedTo(failingOutput, password)
+            throw AssertionError("Encrypted destination I/O failure must propagate")
+        } catch (_: java.io.IOException) {
+            // A failed export must never modify the local SQLite snapshot.
+        } finally {
+            password.fill('\\u0000')
+        }
+
+        assertEquals(before, store.loadTrips())
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
     fun failingBackupInputStreamDoesNotReplaceExistingDatabase() {
         store.saveTrips(listOf(Trip(1502L, "Keep on interrupted import", "Moscow", "", "", "")))
         val validBackup = backup().toByteArray(Charsets.UTF_8)
