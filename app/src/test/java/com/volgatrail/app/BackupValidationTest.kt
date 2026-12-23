@@ -394,6 +394,66 @@ class BackupValidationTest {
     }
 
     @Test
+    fun encryptedStreamExportAndImportPreserveEveryRecordField() {
+        val trip = Trip(1101L, "Encrypted round trip", "Moscow", "2027-07-01", "2027-07-04",
+            "private notes", listOf("Red Square", "Arbat"))
+        val expense = Expense(1102L, "Rail fare", 3456.75, 1101L)
+        val packing = PackingItem(1103L, "Documents", true)
+        val event = ItineraryEvent(1104L, 1101L, "Gallery", "2027-07-02", "11:00", "13:30",
+            "City centre", "Pre-booked", 4)
+        val segment = TravelSegment(1105L, 1101L, TravelSegmentType.TRAIN, "Express", "Moscow", "Tver",
+            "2027-07-01T08:00", "2027-07-01T10:15", "R-456", "Window seat", 2)
+        val stay = Accommodation(1106L, 1101L, "Guesthouse", "Old town", "2027-07-01", "2027-07-04",
+            "G-789", "+79991112233", "Arrive before 20:00")
+        val document = TravelDocument(1107L, 1101L, "Rail pass", "Pass", "Carrier",
+            "2027-08-01", "Carry printed copy")
+        val contact = EmergencyContact(1108L, 1101L, "Alex", "Friend", "+79991112233", "Local contact")
+        val budget = TripBudget(1109L, 1101L, "RUB", 12000.0)
+        store.saveTrips(listOf(trip))
+        store.saveExpenses(listOf(expense))
+        store.savePacking(listOf(packing))
+        store.saveItinerary(1101L, listOf(event))
+        store.saveTravelSegments(1101L, listOf(segment))
+        store.saveAccommodations(1101L, listOf(stay))
+        store.saveTravelDocuments(1101L, listOf(document))
+        store.saveEmergencyContacts(1101L, listOf(contact))
+        store.saveTripBudget(budget)
+        store.saveEnglish(true)
+
+        val password = "strong-offline-backup-passphrase".toCharArray()
+        val encrypted = java.io.ByteArrayOutputStream()
+        try {
+            store.exportEncryptedTo(encrypted, password)
+            store.close()
+            context.deleteDatabase("volgatrail.db")
+            val restored = LocalTripStore(context)
+            try {
+                val result = restored.importEncryptedFrom(
+                    java.io.ByteArrayInputStream(encrypted.toByteArray()), password
+                )
+                assertEquals(1, result.tripsImported)
+                assertEquals(listOf(trip), restored.loadTrips())
+                assertEquals(listOf(expense), restored.loadExpenses())
+                assertEquals(listOf(packing), restored.loadPacking())
+                assertEquals(listOf(event), restored.loadItinerary(1101L))
+                assertEquals(listOf(segment), restored.loadTravelSegments(1101L))
+                assertEquals(listOf(stay), restored.loadAccommodations(1101L))
+                assertEquals(listOf(document), restored.loadTravelDocuments(1101L))
+                assertEquals(listOf(contact), restored.loadEmergencyContacts(1101L))
+                assertEquals(budget, restored.loadTripBudget(1101L))
+                assertTrue(restored.loadEnglish())
+                assertTrue(restored.hasSavedPackingList())
+                assertTrue(restored.verifyDatabaseIntegrity().isHealthy)
+            } finally {
+                restored.close()
+            }
+        } finally {
+            encrypted.toByteArray().fill(0)
+            password.fill('\\u0000')
+        }
+    }
+
+    @Test
     fun oversizedPlaintextStreamIsRejectedWithoutReplacingExistingData() {
         val oversized = java.io.ByteArrayInputStream(ByteArray(10 * 1024 * 1024 + 1))
         try {
