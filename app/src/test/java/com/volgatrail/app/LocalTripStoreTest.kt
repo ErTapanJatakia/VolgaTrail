@@ -305,6 +305,42 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun malformedLegacyStopElementsAbortMigrationWithoutLosingSource() {
+        store.close()
+        val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+        val malformedCases = listOf(
+            """[{"id":72,"name":"Legacy trip","destination":"Kazan","stops":[7]}]""",
+            """[{"id":72,"name":"Legacy trip","destination":"Kazan","stops":[" "]}]""",
+            """[{"id":72,"name":"Legacy trip","destination":"Kazan","stops":null}]"""
+        )
+
+        malformedCases.forEach { malformed ->
+            context.deleteDatabase("volgatrail.db")
+            legacy.edit().clear().putString("trips", malformed).commit()
+            val failed = LocalTripStore(context)
+            try {
+                failed.loadTrips()
+                throw AssertionError("Malformed legacy stop data must abort migration")
+            } catch (_: IllegalArgumentException) {
+                // Invalid values are not silently coerced into missing itinerary entries.
+            } finally {
+                failed.close()
+            }
+            assertEquals("Failed migration must preserve its source", malformed, legacy.getString("trips", null))
+        }
+
+        val repaired = """[{"id":72,"name":"Legacy trip","destination":"Kazan","stops":["Station"]}]"""
+        legacy.edit().putString("trips", repaired).commit()
+        val retried = LocalTripStore(context)
+        try {
+            assertEquals(listOf("Station"), retried.loadTrips().single().itineraryStops)
+        } finally {
+            retried.close()
+        }
+        assertFalse(legacy.contains("trips"))
+    }
+
+    @Test
     fun newInstallationDoesNotClaimThatAnEmptyPackingListWasSaved() {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())
