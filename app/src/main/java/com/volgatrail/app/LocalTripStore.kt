@@ -779,7 +779,13 @@ class LocalTripStore(context: Context) : AutoCloseable {
     internal fun previewBackupTextForTest(jsonText: String): BackupImportResult =
         parseBackupText(jsonText, applyRestore = false)
 
-    private fun parseBackupText(jsonText: String, applyRestore: Boolean): BackupImportResult {
+    private fun parseBackupText(jsonText: String, applyRestore: Boolean): BackupImportResult = try {
+        parseBackupTextUnchecked(jsonText, applyRestore)
+    } catch (error: JSONException) {
+        throw IllegalArgumentException("The backup contains malformed or missing data", error)
+    }
+
+    private fun parseBackupTextUnchecked(jsonText: String, applyRestore: Boolean): BackupImportResult {
         val root = try {
             JSONObject(jsonText)
         } catch (error: JSONException) {
