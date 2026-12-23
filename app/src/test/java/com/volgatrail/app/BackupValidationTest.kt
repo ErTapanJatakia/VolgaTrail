@@ -417,6 +417,60 @@ class BackupValidationTest {
 
 
     @Test
+    fun lateStructuredRestoreFailureRollsBackEveryPreviouslyWrittenCategory() {
+        store.saveExpenses(listOf(Expense(51L, "Existing expense", 75.0, 1L)))
+        store.savePacking(listOf(PackingItem(52L, "Existing passport", true)))
+        store.saveItinerary(1L, listOf(ItineraryEvent(53L, 1L, "Existing event", "2027-05-01")))
+        store.saveTravelSegments(1L, listOf(
+            TravelSegment(54L, 1L, TravelSegmentType.TRAIN, "Existing rail", "A", "B")
+        ))
+        store.saveAccommodations(1L, listOf(Accommodation(55L, 1L, "Existing hotel")))
+        store.saveTravelDocuments(1L, listOf(TravelDocument(56L, 1L, "Existing ticket")))
+        store.saveEmergencyContacts(1L, listOf(EmergencyContact(57L, 1L, "Existing contact", phone = "+79990000000")))
+        store.saveTripBudget(TripBudget(58L, 1L, "RUB", 750.0))
+
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        db.execSQL(
+            """CREATE TRIGGER reject_test_restore_budget
+                BEFORE INSERT ON trip_budgets
+                WHEN NEW.id = 777
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced late restore write failure');
+                END""".trimIndent()
+        )
+        db.close()
+
+        val incoming = backup(
+            trips = """[{"id":2,"name":"Incoming","destination":"Kazan"}]""",
+            expenses = """[{"id":60,"title":"Incoming expense","amount":10.0,"tripId":2}]""",
+            packing = """[{"id":61,"label":"Incoming passport","packed":false}]""",
+            itinerary = """[{"id":62,"tripId":2,"title":"Incoming event","date":"2027-06-01"}]""",
+            segments = """[{"id":63,"tripId":2,"type":"TRAIN","origin":"A","destination":"B"}]""",
+            stays = """[{"id":64,"tripId":2,"name":"Incoming hotel"}]""",
+            documents = """[{"id":65,"tripId":2,"title":"Incoming ticket"}]""",
+            contacts = """[{"id":66,"tripId":2,"name":"Incoming contact","phone":"+79991111111"}]""",
+            budgets = """[{"id":777,"tripId":2,"currencyCode":"RUB","plannedAmount":1000.0}]"""
+        )
+        try {
+            store.importBackupTextForTest(incoming)
+            throw AssertionError("Late structured write failure must abort restore")
+        } catch (_: RuntimeException) {
+            // The single replacement transaction must roll back all earlier category writes.
+        }
+
+        assertEquals(listOf("Keep existing"), store.loadTrips().map { it.name })
+        assertEquals("Existing expense", store.loadExpenses().single().title)
+        assertEquals("Existing passport", store.loadPacking().single().label)
+        assertEquals("Existing event", store.loadItinerary(1L).single().title)
+        assertEquals("Existing rail", store.loadTravelSegments(1L).single().provider)
+        assertEquals("Existing hotel", store.loadAccommodations(1L).single().name)
+        assertEquals("Existing ticket", store.loadTravelDocuments(1L).single().title)
+        assertEquals("Existing contact", store.loadEmergencyContacts(1L).single().name)
+        assertEquals(750.0, store.loadTripBudget(1L)!!.plannedAmount, 0.001)
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
     fun malformedUtf8PlaintextStreamIsRejectedWithoutReplacingExistingData() {
         val malformedUtf8 = java.io.ByteArrayInputStream(byteArrayOf(0xC3.toByte(), 0x28))
         try {
