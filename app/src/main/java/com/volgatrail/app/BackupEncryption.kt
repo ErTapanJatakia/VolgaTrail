@@ -109,6 +109,7 @@ object BackupEncryption {
      */
     @Throws(GeneralSecurityException::class, java.io.IOException::class)
     fun encryptStream(input: java.io.InputStream, output: java.io.OutputStream, password: CharArray) {
+        require(password.size >= 8) { "Backup password must contain at least 8 characters" }
         val plaintext = readBounded(input, MAX_PLAINTEXT_BYTES)
         try {
             val envelope = encrypt(plaintext, password)
@@ -129,6 +130,7 @@ object BackupEncryption {
      */
     @Throws(GeneralSecurityException::class, java.io.IOException::class)
     fun decryptStream(input: java.io.InputStream, output: java.io.OutputStream, password: CharArray) {
+        require(password.size >= 8) { "Backup password must contain at least 8 characters" }
         val envelope = readBounded(input, HEADER_BYTES + MAX_PLAINTEXT_BYTES + 16)
         try {
             val plaintext = decrypt(envelope, password)

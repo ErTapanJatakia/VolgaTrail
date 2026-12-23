@@ -71,6 +71,31 @@ class BackupEncryptionTest {
     }
 
     @Test
+    fun streamPasswordValidationHappensBeforeReadingInput() {
+        var readAttempts = 0
+        val unreadableInput = object : java.io.InputStream() {
+            override fun read(): Int {
+                readAttempts++
+                throw java.io.IOException("input should not be read for an invalid password")
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                readAttempts++
+                throw java.io.IOException("input should not be read for an invalid password")
+            }
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.encryptStream(unreadableInput, ByteArrayOutputStream(), "short".toCharArray())
+        }
+        assertEquals(0, readAttempts)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupEncryption.decryptStream(unreadableInput, ByteArrayOutputStream(), "short".toCharArray())
+        }
+        assertEquals("Invalid passwords must be rejected before consuming backup input", 0, readAttempts)
+    }
+
+    @Test
     fun streamEncryptionAndDecryptionRoundTrip() {
         val plain = "VolgaTrail protected backup".toByteArray()
         val encrypted = ByteArrayOutputStream()
