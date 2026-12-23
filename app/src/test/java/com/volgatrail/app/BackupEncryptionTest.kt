@@ -25,6 +25,23 @@ class BackupEncryptionTest {
     }
 
     @Test
+    fun encryptionAndDecryptionDoNotMutateCallerOwnedBuffersOrPassword() {
+        val plaintext = "private local travel data".toByteArray(Charsets.UTF_8)
+        val originalPlaintext = plaintext.copyOf()
+        val password = "correct-password".toCharArray()
+        val originalPassword = password.copyOf()
+
+        val encrypted = BackupEncryption.encrypt(plaintext, password)
+        val originalEnvelope = encrypted.copyOf()
+        val decrypted = BackupEncryption.decrypt(encrypted, password)
+
+        assertArrayEquals(originalPlaintext, plaintext)
+        assertArrayEquals(originalPassword, password)
+        assertArrayEquals(originalEnvelope, encrypted)
+        assertArrayEquals(originalPlaintext, decrypted)
+    }
+
+    @Test
     fun wrongPasswordCannotDecryptBackup() {
         val encrypted = BackupEncryption.encrypt(byteArrayOf(1, 2, 3), "correct-password".toCharArray())
 
