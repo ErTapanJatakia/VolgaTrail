@@ -330,15 +330,32 @@ class BackupValidationTest {
 
     @Test
     fun plaintextStreamExportAndImportRoundTripEveryRecordCategory() {
-        store.saveTrips(listOf(Trip(1001L, "Plaintext round trip", "Kazan", "2027-05-01", "2027-05-03", "notes", listOf("Kremlin"))))
-        store.saveExpenses(listOf(Expense(1002L, "Train", 1200.0, 1001L)))
-        store.savePacking(listOf(PackingItem(1003L, "Passport", true)))
-        store.saveItinerary(1001L, listOf(ItineraryEvent(1004L, 1001L, "Museum", "2027-05-02")))
-        store.saveTravelSegments(1001L, listOf(TravelSegment(1005L, 1001L, TravelSegmentType.TRAIN, "Rail", "Moscow", "Kazan")))
-        store.saveAccommodations(1001L, listOf(Accommodation(1006L, 1001L, "Hotel", "Centre")))
-        store.saveTravelDocuments(1001L, listOf(TravelDocument(1007L, 1001L, "Ticket", "Rail")))
-        store.saveEmergencyContacts(1001L, listOf(EmergencyContact(1008L, 1001L, "Host", "Local", "+79990000000")))
-        store.saveTripBudget(TripBudget(1009L, 1001L, "RUB", 5000.0))
+        val expectedTrip = Trip(1001L, "Plaintext round trip", "Kazan", "2027-05-01", "2027-05-03", "trip notes", listOf("Kremlin", "Bauman Street"))
+        val expectedExpenses = listOf(
+            Expense(1002L, "Train", 1200.0, 1001L),
+            Expense(1010L, "Unassigned cash expense", 250.5, null)
+        )
+        val expectedPacking = listOf(PackingItem(1003L, "Passport", true), PackingItem(1011L, "Adapter", false))
+        val expectedItinerary = listOf(
+            ItineraryEvent(1004L, 1001L, "Museum", "2027-05-02", "10:15", "12:30", "Kremlin", "Timed entry", 2)
+        )
+        val expectedSegment = TravelSegment(1005L, 1001L, TravelSegmentType.TRAIN, "Rail", "Moscow", "Kazan",
+            "2027-05-01T08:10", "2027-05-01T12:40", "PNR-123", "Lower berth", 3)
+        val expectedStay = Accommodation(1006L, 1001L, "Hotel", "Centre", "2027-05-01", "2027-05-03",
+            "HOTEL-123", "+79990000000", "Late arrival")
+        val expectedDocument = TravelDocument(1007L, 1001L, "Ticket", "Rail", "Carrier", "2027-06-01", "Keep offline")
+        val expectedContact = EmergencyContact(1008L, 1001L, "Host", "Local guide", "+79990000000", "Call after arrival")
+        val expectedBudget = TripBudget(1009L, 1001L, "RUB", 5000.0)
+
+        store.saveTrips(listOf(expectedTrip))
+        store.saveExpenses(expectedExpenses)
+        store.savePacking(expectedPacking)
+        store.saveItinerary(1001L, expectedItinerary)
+        store.saveTravelSegments(1001L, listOf(expectedSegment))
+        store.saveAccommodations(1001L, listOf(expectedStay))
+        store.saveTravelDocuments(1001L, listOf(expectedDocument))
+        store.saveEmergencyContacts(1001L, listOf(expectedContact))
+        store.saveTripBudget(expectedBudget)
         store.saveEnglish(true)
 
         val exported = java.io.ByteArrayOutputStream()
@@ -350,23 +367,27 @@ class BackupValidationTest {
         try {
             val result = restored.importFrom(java.io.ByteArrayInputStream(exported.toByteArray()))
             assertEquals(1, result.tripsImported)
-            assertEquals(1, result.expensesImported)
-            assertEquals(1, result.packingItemsImported)
-            assertEquals(1, result.itineraryEventsImported)
+            assertEquals(expectedExpenses.size, result.expensesImported)
+            assertEquals(expectedPacking.size, result.packingItemsImported)
+            assertEquals(expectedItinerary.size, result.itineraryEventsImported)
             assertEquals(1, result.travelSegmentsImported)
             assertEquals(1, result.accommodationsImported)
             assertEquals(1, result.travelDocumentsImported)
             assertEquals(1, result.emergencyContactsImported)
             assertEquals(1, result.budgetsImported)
-            assertEquals("Plaintext round trip", restored.loadTrips().single().name)
-            assertEquals(listOf("Kremlin"), restored.loadTrips().single().itineraryStops)
-            assertEquals("Museum", restored.loadItinerary(1001L).single().title)
-            assertEquals("Hotel", restored.loadAccommodations(1001L).single().name)
-            assertEquals("Ticket", restored.loadTravelDocuments(1001L).single().title)
-            assertEquals("+79990000000", restored.loadEmergencyContacts(1001L).single().phone)
-            assertEquals(5000.0, restored.loadTripBudget(1001L)!!.plannedAmount, 0.001)
+
+            assertEquals(listOf(expectedTrip), restored.loadTrips())
+            assertEquals(expectedExpenses, restored.loadExpenses())
+            assertEquals(expectedPacking, restored.loadPacking())
+            assertEquals(expectedItinerary, restored.loadItinerary(1001L))
+            assertEquals(listOf(expectedSegment), restored.loadTravelSegments(1001L))
+            assertEquals(listOf(expectedStay), restored.loadAccommodations(1001L))
+            assertEquals(listOf(expectedDocument), restored.loadTravelDocuments(1001L))
+            assertEquals(listOf(expectedContact), restored.loadEmergencyContacts(1001L))
+            assertEquals(expectedBudget, restored.loadTripBudget(1001L))
             assertTrue(restored.loadEnglish())
             assertTrue(restored.hasSavedPackingList())
+            assertTrue(restored.verifyDatabaseIntegrity().isHealthy)
         } finally {
             restored.close()
         }
