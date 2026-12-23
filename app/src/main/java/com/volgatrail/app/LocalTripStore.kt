@@ -486,17 +486,21 @@ class LocalTripStore(context: Context) : AutoCloseable {
      */
     private fun ensureBackupRowsFitCursorWindow(db: SQLiteDatabase) {
         val maxSafeRowBytes = 1_500_000L
+        // Nullable columns must contribute zero, not NULL: SQL arithmetic with
+        // any NULL operand otherwise hides the entire row from MAX/SUM preflight.
+        fun textBytes(vararg columns: String): String =
+            columns.joinToString(" + ") { "COALESCE(length(CAST($it AS BLOB)), 0)" }
         val rowTextExpressions = listOf(
-            "trips" to "length(CAST(name AS BLOB)) + length(CAST(destination AS BLOB)) + length(CAST(start_date AS BLOB)) + length(CAST(end_date AS BLOB)) + length(CAST(notes AS BLOB))",
-            "itinerary_stops" to "length(CAST(stop AS BLOB))",
-            "expenses" to "length(CAST(title AS BLOB))",
-            "packing_items" to "length(CAST(label AS BLOB))",
-            "itinerary_events" to "length(CAST(title AS BLOB)) + length(CAST(date AS BLOB)) + length(CAST(start_time AS BLOB)) + length(CAST(end_time AS BLOB)) + length(CAST(location AS BLOB)) + length(CAST(notes AS BLOB))",
-            "travel_segments" to "length(CAST(type AS BLOB)) + length(CAST(provider AS BLOB)) + length(CAST(origin AS BLOB)) + length(CAST(destination AS BLOB)) + length(CAST(departure_at AS BLOB)) + length(CAST(arrival_at AS BLOB)) + length(CAST(booking_reference AS BLOB)) + length(CAST(notes AS BLOB))",
-            "accommodations" to "length(CAST(name AS BLOB)) + length(CAST(address AS BLOB)) + length(CAST(check_in_date AS BLOB)) + length(CAST(check_out_date AS BLOB)) + length(CAST(booking_reference AS BLOB)) + length(CAST(contact AS BLOB)) + length(CAST(notes AS BLOB))",
-            "travel_documents" to "length(CAST(title AS BLOB)) + length(CAST(document_type AS BLOB)) + length(CAST(issuer AS BLOB)) + length(CAST(expiry_date AS BLOB)) + length(CAST(reminder_notes AS BLOB))",
-            "emergency_contacts" to "length(CAST(name AS BLOB)) + length(CAST(relationship AS BLOB)) + length(CAST(phone AS BLOB)) + length(CAST(notes AS BLOB))",
-            "trip_budgets" to "length(CAST(currency_code AS BLOB))"
+            "trips" to textBytes("name", "destination", "start_date", "end_date", "notes"),
+            "itinerary_stops" to textBytes("stop"),
+            "expenses" to textBytes("title"),
+            "packing_items" to textBytes("label"),
+            "itinerary_events" to textBytes("title", "date", "start_time", "end_time", "location", "notes"),
+            "travel_segments" to textBytes("type", "provider", "origin", "destination", "departure_at", "arrival_at", "booking_reference", "notes"),
+            "accommodations" to textBytes("name", "address", "check_in_date", "check_out_date", "booking_reference", "contact", "notes"),
+            "travel_documents" to textBytes("title", "document_type", "issuer", "expiry_date", "reminder_notes"),
+            "emergency_contacts" to textBytes("name", "relationship", "phone", "notes"),
+            "trip_budgets" to textBytes("currency_code")
         )
         var totalTextBytes = 0L
         rowTextExpressions.forEach { (table, expression) ->
