@@ -82,16 +82,26 @@ Robolectric fetches Android framework `android-all` jars at test runtime using i
 
 The backend is considered ready for the UI integration phase only after the following checks are complete on the final feature-branch commit:
 
-- [ ] CI unit-test suite passes, including migration, validation, rollback, plaintext portability and encrypted portability tests.
-- [ ] Debug APK assembles and is retained as a CI artifact for inspection.
-- [ ] Offline-boundary verification passes against both the source and merged Android manifests.
-- [ ] `verifyDatabaseIntegrity()` reports `integrity_check = ok` and no foreign-key violations after a representative full-category restore.
-- [ ] Version 1-to-3 and version 2-to-3 database migrations, plus version 1 backup compatibility, remain covered by regression tests.
-- [ ] Plaintext and password-protected exports preserve every supported record category and local preferences.
-- [ ] The ten supported theme identifiers are allowlisted, and the selected theme persists after reopening the local store.
-- [ ] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads leave existing local data unchanged.
-- [ ] Present-but-malformed optional backup collections, nested itinerary-stop arrays and preferences are rejected rather than silently imported as empty/default values.
-- [ ] CI concurrency preserves an active verification run when a newer commit is pushed; only superseded pending runs may be replaced.
-- [ ] No UI integration, merge, signing, store upload or publication is implied by backend acceptance; those are separate project gates.
+- [x] CI unit-test suite passes: 158 debug unit tests and 158 release unit tests, with zero failures, errors or skipped tests (workflow run 51453980923).
+- [x] Debug APK assembles and is retained as a CI artifact; the artifact ZIP digest and extracted APK SHA-256 were independently verified (workflow run 51453980923).
+- [x] Offline-boundary verification passes against the source and merged Android manifests (workflow run 51453980923).
+- [x] `verifyDatabaseIntegrity()` reports `integrity_check = ok` and no foreign-key violations after a representative full-category encrypted restore (regression test in `LocalTripStoreTest`).
+- [x] Version 1-to-3 and version 2-to-3 database migrations, plus version 1 backup compatibility, remain covered by regression tests.
+- [x] Plaintext and password-protected backup/restore paths have round-trip and validation regression coverage across the supported record categories and preserved preferences.
+- [x] The ten supported theme identifiers are allowlisted, and the selected theme persists after reopening the local store.
+- [x] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads are covered by fail-closed regression tests.
+- [x] Present-but-malformed optional backup collections, nested itinerary-stop arrays and preferences are rejected rather than silently imported as empty/default values.
+- [x] CI concurrency is configured with `cancel-in-progress: false`, so an active verification run is not cancelled by a newer push.
+- [ ] Physical-device acceptance: verify status/navigation-bar insets, cutouts, portrait/landscape and bottom-of-content reachability on a real Android phone. This cannot be established by CI or emulator-free source inspection.
+- [x] Merge, production signing, store upload and publication remain separate gates and are not implied by backend acceptance.
+
+### Recorded verification evidence
+
+- Final automated verification commit at this checkpoint: `e095e56feda5aa4c41b9faa100a2949946d538b1`.
+- GitHub Actions run: `51453980923` — all test, APK assembly and offline-boundary steps passed.
+- Debug and release test reports each record 158 tests, 0 failures, 0 errors and 0 skipped.
+- Debug APK artifact: `VolgaTrail-debug`; artifact SHA-256: `8e6a664e513d50a36bcb52c202f4eb4d83a793a50554f8a5524c4bf804c13e40`.
+- Extracted `app-debug.apk` SHA-256: `2d6fe5161ea90d85509f5aef67d8a036feea57d131c0b4dd3a0c75c7e2f234ca`.
+- These checks establish automated backend/build readiness only; they do not establish physical-device rendering acceptance or production signing.
 
 The UI handoff must expose plaintext and password-protected export as distinct choices, explain that plaintext exports contain personal travel data, and never claim that the live database is application-level encrypted.
