@@ -11,6 +11,12 @@
 - The current Storage Access Framework JSON export remains **plaintext** and includes personal travel details. Users should save it to a trusted location and avoid sharing it publicly. A SHA-256 payload checksum detects accidental corruption or incomplete edits, but it is not encryption and does not authenticate the backup against deliberate tampering.
 - An optional password-protected backup path is now integrated at the storage layer through `exportEncryptedTo` and `importEncryptedFrom`, including stream overloads suitable for Storage Access Framework adapters. The existing plaintext JSON `exportTo`/`importFrom` path remains available for compatibility and is not password-protected. The UI must clearly distinguish the two choices.
 
+## Local presentation preferences
+
+- The selected Russia-inspired theme is stored locally in the SQLite `app_preferences` table under the `theme` key. The default is `white_nights`; only the ten supported theme identifiers are accepted by the storage API.
+- Theme selection survives application restarts and does not change trip, itinerary, expense or other travel records.
+- Theme selection is a device-local presentation preference and is intentionally not included in portable backup payloads. Language preference and packing-list initialisation state remain the preferences currently preserved by backup and restore.
+
 ## At-rest data protection boundary
 
 The SQLite database is stored in the Android app-private sandbox, and Android automatic backup is disabled. **The database itself is not application-level encrypted at rest.** Device-level file encryption and the Android app sandbox provide platform protections, but they are not a substitute for database encryption against a compromised or unlocked device. Password-protected export encrypts only the exported backup; it does not encrypt the live SQLite database. Do not store passport numbers, identity-document scans, payment-card data, account credentials or other high-impact secrets in VolgaTrail records. Users should protect the device with a secure screen lock and keep exported backups in trusted storage.
@@ -82,6 +88,7 @@ The backend is considered ready for the UI integration phase only after the foll
 - [ ] `verifyDatabaseIntegrity()` reports `integrity_check = ok` and no foreign-key violations after a representative full-category restore.
 - [ ] Version 1-to-3 and version 2-to-3 database migrations, plus version 1 backup compatibility, remain covered by regression tests.
 - [ ] Plaintext and password-protected exports preserve every supported record category and local preferences.
+- [ ] The ten supported theme identifiers are allowlisted, and the selected theme persists after reopening the local store.
 - [ ] Wrong passwords, authentication failures, malformed UTF-8, invalid checksums, invalid references and oversized payloads leave existing local data unchanged.
 - [ ] Present-but-malformed optional backup collections, nested itinerary-stop arrays and preferences are rejected rather than silently imported as empty/default values.
 - [ ] CI concurrency preserves an active verification run when a newer commit is pushed; only superseded pending runs may be replaced.

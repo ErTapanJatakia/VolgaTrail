@@ -247,6 +247,32 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun russianThemePreferenceUsesAllowlistAndPersistsAcrossStoreReopen() {
+        assertEquals("white_nights", store.loadTheme())
+
+        val supportedThemes = listOf(
+            "white_nights", "kremlin_ruby", "baikal_ice", "siberian_taiga",
+            "northern_aurora", "golden_ring", "volga_sunset", "caucasus",
+            "hermitage_emerald", "arctic_expedition"
+        )
+        supportedThemes.forEach { themeId ->
+            store.saveTheme(themeId)
+            assertEquals(themeId, store.loadTheme())
+        }
+
+        val rejected = runCatching { store.saveTheme("unknown_theme") }.exceptionOrNull()
+        assertTrue("Unknown theme IDs must be rejected", rejected is IllegalArgumentException)
+        assertEquals("arctic_expedition", store.loadTheme())
+
+        val reopenedStore = LocalTripStore(context)
+        try {
+            assertEquals("arctic_expedition", reopenedStore.loadTheme())
+        } finally {
+            reopenedStore.close()
+        }
+    }
+
+    @Test
     fun packingAndLanguagePreferencesPersistInSqlite() {
         store.savePacking(listOf(PackingItem(1L, "Passport", true)))
         store.saveEnglish(true)
