@@ -857,4 +857,53 @@ class BackupValidationTest {
         ))
     }
 
+
+    @Test
+    fun concurrentAtomicUpdatesNeverProduceMixedBackupSnapshots() {
+        store.saveExpenses(listOf(Expense(1601L, "revision-0", 10.0, 1L)))
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val writerFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        val writer = Thread {
+            val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+            try {
+                ready.countDown()
+                repeat(80) { revision ->
+                    db.beginTransaction()
+                    try {
+                        db.execSQL("UPDATE trips SET name = ? WHERE id = 1", arrayOf("revision-${revision + 1}"))
+                        db.execSQL("UPDATE expenses SET title = ? WHERE id = 1601", arrayOf("revision-${revision + 1}"))
+                        db.setTransactionSuccessful()
+                    } finally {
+                        db.endTransaction()
+                    }
+                    Thread.yield()
+                }
+            } catch (error: Throwable) {
+                writerFailure.set(error)
+            } finally {
+                db.close()
+            }
+        }
+        writer.start()
+        assertTrue("Writer did not start", ready.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
+        repeat(80) {
+            val output = java.io.ByteArrayOutputStream()
+            store.exportTo(output)
+            val snapshot = org.json.JSONObject(output.toString("UTF-8"))
+            val tripName = snapshot.getJSONArray("trips").getJSONObject(0).getString("name")
+            val expenseTitle = snapshot.getJSONArray("expenses").getJSONObject(0).getString("title")
+            assertEquals(
+                "A backup must represent one committed SQLite state, not a mixture of two revisions",
+                tripName,
+                expenseTitle
+            )
+        }
+
+        writer.join(10_000)
+        assertFalse("Concurrent writer did not finish", writer.isAlive)
+        writerFailure.get()?.let { throw AssertionError("Concurrent writer failed", it) }
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
 }
