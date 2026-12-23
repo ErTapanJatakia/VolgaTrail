@@ -715,11 +715,11 @@ class LocalTripStore(context: Context) : AutoCloseable {
 
     /** Stream overload for non-mutating plaintext backup validation. */
     fun previewBackup(input: java.io.InputStream): BackupImportResult =
-        previewBackupTextForTest(readBackupUtf8(input))
+        parseBackupText(readBackupUtf8(input), applyRestore = false)
 
     /** Stream overload with the same size and strict UTF-8 checks as document restore. */
     fun importFrom(input: java.io.InputStream): BackupImportResult =
-        importBackupTextForTest(readBackupUtf8(input))
+        parseBackupText(readBackupUtf8(input), applyRestore = true)
 
     /** Decrypts and validates a backup before the atomic database replacement begins. */
     @Throws(IOException::class, IllegalArgumentException::class, java.security.GeneralSecurityException::class)
@@ -747,7 +747,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
             BackupEncryption.decryptStream(input, plaintext, password)
             val bytes = plaintext.takeBytesAndWipe()
             try {
-                previewBackupTextForTest(decodeBackupUtf8(bytes))
+                parseBackupText(decodeBackupUtf8(bytes), applyRestore = false)
             } finally {
                 bytes.fill(0)
             }
@@ -763,7 +763,7 @@ class LocalTripStore(context: Context) : AutoCloseable {
             BackupEncryption.decryptStream(input, plaintext, password)
             val bytes = plaintext.takeBytesAndWipe()
             try {
-                importBackupTextForTest(decodeBackupUtf8(bytes))
+                parseBackupText(decodeBackupUtf8(bytes), applyRestore = true)
             } finally {
                 bytes.fill(0)
             }
@@ -773,19 +773,13 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
     }
 
-    internal fun importBackupTextForTest(jsonText: String): BackupImportResult = try {
-        importBackupText(jsonText)
-    } catch (error: JSONException) {
-        throw IllegalArgumentException("The backup contains malformed or missing data", error)
-    }
+    internal fun importBackupTextForTest(jsonText: String): BackupImportResult =
+        parseBackupText(jsonText, applyRestore = true)
 
-    internal fun previewBackupTextForTest(jsonText: String): BackupImportResult = try {
-        importBackupText(jsonText, applyRestore = false)
-    } catch (error: JSONException) {
-        throw IllegalArgumentException("The backup contains malformed or missing data", error)
-    }
+    internal fun previewBackupTextForTest(jsonText: String): BackupImportResult =
+        parseBackupText(jsonText, applyRestore = false)
 
-    private fun importBackupText(jsonText: String, applyRestore: Boolean = true): BackupImportResult {
+    private fun parseBackupText(jsonText: String, applyRestore: Boolean): BackupImportResult {
         val root = try {
             JSONObject(jsonText)
         } catch (error: JSONException) {
