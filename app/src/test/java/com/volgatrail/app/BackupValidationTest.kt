@@ -769,7 +769,7 @@ class BackupValidationTest {
         } catch (_: java.io.IOException) {
             // A failed export must never modify the local SQLite snapshot.
         } finally {
-            password.fill('\\u0000')
+            password.fill('\u0000')
         }
 
         assertEquals(before, store.loadTrips())
