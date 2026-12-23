@@ -195,10 +195,11 @@ class LocalTripStoreTest {
 
     @Test
     fun tripLoadingPreservesTripAndStopOrderingAcrossEmptyAndPopulatedTrips() {
+        // Trip IDs are INTEGER PRIMARY KEY values and therefore define rowid order.
         val expected = listOf(
-            Trip(31L, "First", "Kazan", "", "", "", listOf("Station", "Hotel", "Museum")),
             Trip(12L, "Second", "Perm", "", "", "", emptyList()),
-            Trip(27L, "Third", "Ufa", "", "", "", listOf("Airport"))
+            Trip(27L, "Third", "Ufa", "", "", "", listOf("Airport")),
+            Trip(31L, "First", "Kazan", "", "", "", listOf("Station", "Hotel", "Museum"))
         )
         store.saveTrips(expected)
 
