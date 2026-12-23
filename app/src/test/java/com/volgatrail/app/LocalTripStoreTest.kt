@@ -769,6 +769,36 @@ class LocalTripStoreTest {
 
 
     @Test
+    fun largePlaintextAndEncryptedStreamBackupsRoundTripThroughGrowingBuffers() {
+        val trip = Trip(
+            8101L,
+            "Large stream backup",
+            "Kazan",
+            "",
+            "",
+            "travel notes ".repeat(12_000)
+        )
+        store.saveTrips(listOf(trip))
+
+        val plaintext = java.io.ByteArrayOutputStream()
+        store.exportTo(plaintext)
+        store.saveTrips(emptyList())
+        store.importFrom(java.io.ByteArrayInputStream(plaintext.toByteArray()))
+        assertEquals(trip, store.loadTrips().single())
+
+        val password = "correct horse".toCharArray()
+        try {
+            val encrypted = java.io.ByteArrayOutputStream()
+            store.exportEncryptedTo(encrypted, password)
+            store.saveTrips(emptyList())
+            store.importEncryptedFrom(java.io.ByteArrayInputStream(encrypted.toByteArray()), password)
+            assertEquals(trip, store.loadTrips().single())
+        } finally {
+            password.fill('\u0000')
+        }
+    }
+
+    @Test
     fun encryptedBackupRoundTripsEveryTravelRecordCategory() {
         store.saveTrips(listOf(Trip(501L, "Full backup", "Kazan", "2027-05-01", "2027-05-03", "notes", listOf("Kremlin"))))
         store.saveExpenses(listOf(Expense(502L, "Train", 1200.0, 501L)))
