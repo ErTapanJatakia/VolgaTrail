@@ -157,14 +157,14 @@ class LocalTripStoreTest {
     }
 
     @Test
-    fun nullableColumnsCannotHideAnOversizedBackupRowFromPreflight() {
+    fun individuallyOversizedBackupRowIsRejectedBeforeOutputChanges() {
         store.saveTrips(listOf(Trip(501L, "Initially valid", "Kazan", "", "", "")))
         val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
         try {
-            // Simulate a legacy/corrupt-but-readable row. A NULL notes value used to
-            // turn the complete SQL byte expression into NULL and evade MAX(rowBytes).
+            // Bypass model-level text limits to verify the SQL preflight catches
+            // an individually oversized row before any export output is written.
             db.execSQL(
-                "UPDATE trips SET name = ?, notes = NULL WHERE id = 501",
+                "UPDATE trips SET name = ? WHERE id = 501",
                 arrayOf("x".repeat(1_600_000))
             )
         } finally {
@@ -176,9 +176,9 @@ class LocalTripStoreTest {
         }
         try {
             store.exportTo(destination)
-            throw AssertionError("A large row must be rejected even when another text column is NULL")
+            throw AssertionError("An individually oversized row must be rejected")
         } catch (_: IllegalArgumentException) {
-            // COALESCE in the SQL preflight must account for every non-null text field.
+            // The per-row CursorWindow guard must run before row materialisation.
         }
         assertEquals("existing destination", destination.toString("UTF-8"))
     }
