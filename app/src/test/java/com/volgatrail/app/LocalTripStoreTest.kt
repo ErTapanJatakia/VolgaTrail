@@ -157,6 +157,33 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun nullableColumnsCannotHideAnOversizedBackupRowFromPreflight() {
+        store.saveTrips(listOf(Trip(501L, "Initially valid", "Kazan", "", "", "")))
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            // Simulate a legacy/corrupt-but-readable row. A NULL notes value used to
+            // turn the complete SQL byte expression into NULL and evade MAX(rowBytes).
+            db.execSQL(
+                "UPDATE trips SET name = ?, notes = NULL WHERE id = 501",
+                arrayOf("x".repeat(1_600_000))
+            )
+        } finally {
+            db.close()
+        }
+
+        val destination = java.io.ByteArrayOutputStream().apply {
+            write("existing destination".toByteArray(Charsets.UTF_8))
+        }
+        try {
+            store.exportTo(destination)
+            throw AssertionError("A large row must be rejected even when another text column is NULL")
+        } catch (_: IllegalArgumentException) {
+            // COALESCE in the SQL preflight must account for every non-null text field.
+        }
+        assertEquals("existing destination", destination.toString("UTF-8"))
+    }
+
+    @Test
     fun backupDigestIsStableAndDetectsPayloadChanges() {
         val original = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[]}"""
         val changed = """{"format":"volgatrail-backup","schemaVersion":2,"trips":[{"id":1}]}"""
