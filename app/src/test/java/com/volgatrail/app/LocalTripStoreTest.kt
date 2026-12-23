@@ -870,7 +870,7 @@ class LocalTripStoreTest {
             } catch (_: java.security.GeneralSecurityException) {
                 // Authentication must fail before any restore operation is possible.
             } finally {
-                wrongPassword.fill('\\u0000')
+                wrongPassword.fill(Char.MIN_VALUE)
             }
             assertEquals("Protected existing trip", store.loadTrips().single().name)
             assertTrue(store.loadEnglish())
@@ -884,7 +884,7 @@ class LocalTripStoreTest {
             assertTrue(store.verifyDatabaseIntegrity().isHealthy)
         } finally {
             envelope.fill(0)
-            password.fill('\u0000')
+            password.fill(Char.MIN_VALUE)
         }
     }
 
