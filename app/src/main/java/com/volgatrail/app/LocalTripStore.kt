@@ -1200,13 +1200,16 @@ private class VolgaTrailDatabase(context: Context) :
                     put("end_date", item.optionalString("end")); put("notes", item.optionalString("notes"))
                 }
             )
-            val stops = item.optJSONArray("stops") ?: JSONArray()
+            val stops = item.optionalArray("stops") ?: JSONArray()
             for (stopIndex in 0 until stops.length()) {
+                val stop = stops.get(stopIndex) as? String
+                    ?: throw IllegalArgumentException("Legacy itinerary stops must contain only strings")
+                require(stop.isNotBlank()) { "Legacy itinerary stops cannot be blank" }
                 db.insertOrThrow(
                     "itinerary_stops", null,
                     ContentValues().apply {
                         put("trip_id", tripId); put("position", stopIndex)
-                        put("stop", stops.getString(stopIndex))
+                        put("stop", stop)
                     }
                 )
             }
