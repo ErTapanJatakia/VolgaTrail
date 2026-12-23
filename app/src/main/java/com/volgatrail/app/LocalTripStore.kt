@@ -233,13 +233,10 @@ class LocalTripStore(context: Context) : AutoCloseable {
         require(items.all { it.title.isNotBlank() && it.amount.isFinite() && it.amount > 0.0 }) {
             "Expenses must have a description and a positive finite amount"
         }
-        val existingTripIds = loadTrips().map { it.id }.toSet()
-        require(items.all { it.tripId == null || it.tripId in existingTripIds }) {
-            "Expenses must reference an existing trip"
-        }
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
+            requireTripIds(db, items.mapNotNull { it.tripId })
             db.delete("expenses", null, null)
             items.forEach { expense ->
                 db.insertOrThrow(
@@ -306,9 +303,20 @@ class LocalTripStore(context: Context) : AutoCloseable {
     }
 
 
-    private fun requireTripIds(ids: Collection<Long>) {
-        val known = loadTrips().map { it.id }.toSet()
-        require(ids.all { it in known }) { "Every travel record must reference an existing trip" }
+    /**
+     * Checks trip ownership on the same SQLite connection and inside the caller's
+     * write transaction. This closes the validation/write race with concurrent
+     * trip deletion or replacement.
+     */
+    private fun requireTripIds(db: SQLiteDatabase, ids: Collection<Long>) {
+        val uniqueIds = ids.toSet()
+        if (uniqueIds.isEmpty()) return
+        val placeholders = uniqueIds.joinToString(",") { "?" }
+        val count = db.rawQuery(
+            "SELECT COUNT(*) FROM trips WHERE id IN ($placeholders)",
+            uniqueIds.map(Long::toString).toTypedArray()
+        ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) }
+        require(count == uniqueIds.size) { "Every travel record must reference an existing trip" }
     }
 
     fun loadItinerary(tripId: Long): List<ItineraryEvent> =
@@ -323,12 +331,12 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
 
     fun saveItinerary(tripId: Long, items: List<ItineraryEvent>) {
-        requireTripIds(listOf(tripId))
         require(items.all { it.tripId == tripId && it.validationError() == null })
         require(items.map { it.id }.distinct().size == items.size)
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
+            requireTripIds(db, listOf(tripId))
             db.delete("itinerary_events", "trip_id = ?", arrayOf(tripId.toString()))
             items.forEach { item -> db.insertOrThrow("itinerary_events", null, ContentValues().apply {
                 put("id", item.id); put("trip_id", tripId); put("title", item.title); put("date", item.date)
@@ -352,12 +360,12 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
 
     fun saveTravelSegments(tripId: Long, items: List<TravelSegment>) {
-        requireTripIds(listOf(tripId))
         require(items.all { it.tripId == tripId && it.validationError() == null })
         require(items.map { it.id }.distinct().size == items.size)
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
+            requireTripIds(db, listOf(tripId))
             db.delete("travel_segments", "trip_id = ?", arrayOf(tripId.toString()))
             items.forEach { item -> db.insertOrThrow("travel_segments", null, ContentValues().apply {
                 put("id", item.id); put("trip_id", tripId); put("type", item.type.name); put("provider", item.provider)
@@ -381,12 +389,12 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
 
     fun saveAccommodations(tripId: Long, items: List<Accommodation>) {
-        requireTripIds(listOf(tripId))
         require(items.all { it.tripId == tripId && it.validationError() == null })
         require(items.map { it.id }.distinct().size == items.size)
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
+            requireTripIds(db, listOf(tripId))
             db.delete("accommodations", "trip_id = ?", arrayOf(tripId.toString()))
             items.forEach { item -> db.insertOrThrow("accommodations", null, ContentValues().apply {
                 put("id", item.id); put("trip_id", tripId); put("name", item.name); put("address", item.address)
@@ -409,12 +417,12 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
 
     fun saveTravelDocuments(tripId: Long, items: List<TravelDocument>) {
-        requireTripIds(listOf(tripId))
         require(items.all { it.tripId == tripId && it.validationError() == null })
         require(items.map { it.id }.distinct().size == items.size)
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
+            requireTripIds(db, listOf(tripId))
             db.delete("travel_documents", "trip_id = ?", arrayOf(tripId.toString()))
             items.forEach { item -> db.insertOrThrow("travel_documents", null, ContentValues().apply {
                 put("id", item.id); put("trip_id", tripId); put("title", item.title); put("document_type", item.documentType)
@@ -436,12 +444,12 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
 
     fun saveEmergencyContacts(tripId: Long, items: List<EmergencyContact>) {
-        requireTripIds(listOf(tripId))
         require(items.all { it.tripId == tripId && it.validationError() == null })
         require(items.map { it.id }.distinct().size == items.size)
         val db = helper.writableDatabase
         db.beginTransaction()
         try {
+            requireTripIds(db, listOf(tripId))
             db.delete("emergency_contacts", "trip_id = ?", arrayOf(tripId.toString()))
             items.forEach { item -> db.insertOrThrow("emergency_contacts", null, ContentValues().apply {
                 put("id", item.id); put("trip_id", tripId); put("name", item.name); put("relationship", item.relationship)
@@ -460,13 +468,12 @@ class LocalTripStore(context: Context) : AutoCloseable {
         }
 
     fun saveTripBudget(budget: TripBudget) {
-        requireTripIds(listOf(budget.tripId))
         require(budget.validationError() == null) { budget.validationError() ?: "Invalid budget" }
         val db = helper.writableDatabase
-        // Keep the ownership check and REPLACE in one write transaction. Otherwise
-        // another writer could change the ID owner between the check and insert.
+        // Keep trip existence, ID ownership and REPLACE in one write transaction.
         db.beginTransaction()
         try {
+            requireTripIds(db, listOf(budget.tripId))
             val existingTripForId = db.rawQuery(
                 "SELECT trip_id FROM trip_budgets WHERE id = ?",
                 arrayOf(budget.id.toString())
