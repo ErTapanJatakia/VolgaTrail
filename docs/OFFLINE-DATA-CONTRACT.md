@@ -34,6 +34,7 @@ Travel-document records are metadata only. Do not store passport numbers, identi
 - Plaintext stream export/import overloads are available to document adapters; the Android document-URI methods delegate to the same bounded stream implementation.
 - Schema version 1 backups remain importable; records introduced in version 2 are treated as empty when absent.
 - Import validates the complete dataset before it opens the replacement transaction.
+- `previewBackup` and `previewEncryptedBackup` authenticate (for encrypted files), parse and fully validate a backup without writing to SQLite; they return per-category record counts so the UI can present a restore summary and request confirmation before calling the corresponding import method.
 - Replacement is atomic at the SQLite transaction level. A failed write rolls back rather than leaving a partially imported dataset.
 - Restore reports imported counts for each record category.
 
