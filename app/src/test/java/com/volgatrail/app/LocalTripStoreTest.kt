@@ -812,6 +812,61 @@ class LocalTripStoreTest {
     }
 
 
+
+    @Test
+    fun malformedPlaintextPreviewFailsClosedAndPreservesExistingData() {
+        store.saveTrips(listOf(Trip(1951L, "Keep trip", "Perm", "", "", "")))
+        store.saveExpenses(listOf(Expense(1952L, "Keep expense", 125.0, 1951L)))
+        store.savePacking(listOf(PackingItem(1953L, "Keep item", true)))
+        store.saveEnglish(true)
+
+        val malformed = """{"format":"volgatrail-backup","schemaVersion":99,"trips":[],"expenses":[],"packingItems":[]}"""
+        try {
+            store.previewBackup(java.io.ByteArrayInputStream(malformed.toByteArray(Charsets.UTF_8)))
+            throw AssertionError("Unsupported backup versions must not preview")
+        } catch (_: IllegalArgumentException) {
+            // Unsupported versions are rejected before any writes.
+        }
+
+        assertEquals(listOf(Trip(1951L, "Keep trip", "Perm", "", "", "")), store.loadTrips())
+        assertEquals(listOf(Expense(1952L, "Keep expense", 125.0, 1951L)), store.loadExpenses())
+        assertEquals(listOf(PackingItem(1953L, "Keep item", true)), store.loadPacking())
+        assertTrue(store.loadEnglish())
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
+    fun tamperedEncryptedPreviewFailsAuthenticationAndPreservesExistingRecords() {
+        store.saveTrips(listOf(Trip(1961L, "Protected trip", "Ufa", "", "", "")))
+        store.saveExpenses(listOf(Expense(1962L, "Protected fare", 650.0, 1961L)))
+        store.saveEnglish(false)
+        val password = "correct horse".toCharArray()
+        val plaintext = """{"format":"volgatrail-backup","schemaVersion":1,"trips":[],"expenses":[],"packingItems":[]}"""
+            .toByteArray(Charsets.UTF_8)
+        val envelope = try {
+            BackupEncryption.encrypt(plaintext, password)
+        } finally {
+            plaintext.fill(0)
+        }
+        envelope[envelope.lastIndex] = (envelope.last().toInt() xor 1).toByte()
+
+        try {
+            try {
+                store.previewEncryptedBackup(java.io.ByteArrayInputStream(envelope), password)
+                throw AssertionError("Tampered encrypted backups must fail authentication")
+            } catch (_: java.security.GeneralSecurityException) {
+                // GCM rejects tampering before parsing or database access.
+            }
+            assertEquals(listOf(Trip(1961L, "Protected trip", "Ufa", "", "", "")), store.loadTrips())
+            assertEquals(listOf(Expense(1962L, "Protected fare", 650.0, 1961L)), store.loadExpenses())
+            assertFalse(store.loadEnglish())
+            assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+        } finally {
+            envelope.fill(0)
+            password.fill(Char.MIN_VALUE)
+        }
+    }
+
     @Test
     fun plaintextBackupPreviewValidatesCountsWithoutChangingLocalRecordsOrPreferences() {
         store.saveTrips(listOf(Trip(1921L, "Existing trip", "Moscow", "", "", "")))
