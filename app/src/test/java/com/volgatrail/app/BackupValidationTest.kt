@@ -311,13 +311,13 @@ class BackupValidationTest {
     @Test
     fun malformedPresentBackupChecksumsAreRejectedWithoutReplacement() {
         assertRejectedWithoutReplacement(
-            backup().dropLast(1) + ""","payloadSha256":""}"""
+            backup().dropLast(1) + ",\"payloadSha256\":\"\"}"
         )
         assertRejectedWithoutReplacement(
-            backup().dropLast(1) + ""","payloadSha256":7}"""
+            backup().dropLast(1) + ",\"payloadSha256\":7}"
         )
         assertRejectedWithoutReplacement(
-            backup().dropLast(1) + ""","payloadSha256":"abcd"}"""
+            backup().dropLast(1) + ",\"payloadSha256\":\"abcd\"}"
         )
     }
 
