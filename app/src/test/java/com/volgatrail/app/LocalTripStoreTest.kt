@@ -157,6 +157,30 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun backupSizePreflightRejectsOversizedNullableTextBeforeMaterialisingRows() {
+        store.saveTrips(listOf(Trip(502L, "Valid trip", "Kazan", "", "", "")))
+        store.saveExpenses(listOf(Expense(503L, "Valid expense", 10.0, null)))
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            // trip_id is intentionally nullable for unassigned expenses. The
+            // aggregate must still count text columns and reject oversized data.
+            db.execSQL(
+                "UPDATE expenses SET title = ? WHERE id = 503",
+                arrayOf("y".repeat(1_600_000))
+            )
+        } finally {
+            db.close()
+        }
+
+        val destination = java.io.ByteArrayOutputStream().apply {
+            write("keep-me".toByteArray(Charsets.UTF_8))
+        }
+        val failure = runCatching { store.exportTo(destination) }.exceptionOrNull()
+        assertTrue("Oversized nullable-row data must fail the SQL preflight", failure is IllegalArgumentException)
+        assertEquals("keep-me", destination.toString("UTF-8"))
+    }
+
+    @Test
     fun individuallyOversizedBackupRowIsRejectedBeforeOutputChanges() {
         store.saveTrips(listOf(Trip(501L, "Initially valid", "Kazan", "", "", "")))
         val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)

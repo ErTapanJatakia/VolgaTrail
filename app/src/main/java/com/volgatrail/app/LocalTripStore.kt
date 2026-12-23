@@ -523,23 +523,30 @@ class LocalTripStore(context: Context) : AutoCloseable {
             "emergency_contacts" to textBytes("name", "relationship", "phone", "notes"),
             "trip_budgets" to textBytes("currency_code")
         )
-        var totalTextBytes = 0L
-        rowTextExpressions.forEach { (table, expression) ->
-            val largestRowBytes = db.rawQuery(
-                "SELECT COALESCE(MAX($expression), 0) FROM $table", null
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
-            require(largestRowBytes <= maxSafeRowBytes) {
-                "A backup record is too large to safely export (10 MB safety limit)"
+        // Keep the preflight to one SQLite round trip. Scalar aggregates avoid
+        // materialising user text in CursorWindows while checking every table.
+        val aggregateColumns = rowTextExpressions.flatMap { (table, expression) ->
+            listOf(
+                "(SELECT COALESCE(MAX($expression), 0) FROM $table)",
+                "(SELECT COALESCE(SUM($expression), 0) FROM $table)"
+            )
+        }
+        db.rawQuery("SELECT " + aggregateColumns.joinToString(", "), null).use { cursor ->
+            check(cursor.moveToFirst()) { "Backup size preflight did not return aggregate results" }
+            var totalTextBytes = 0L
+            rowTextExpressions.indices.forEach { index ->
+                val largestRowBytes = cursor.getLong(index * 2)
+                val tableTextBytes = cursor.getLong(index * 2 + 1)
+                require(largestRowBytes <= maxSafeRowBytes) {
+                    "A backup record is too large to safely export (10 MB safety limit)"
+                }
+                // The aggregate UTF-8 payload is a lower bound for final JSON size.
+                // Reject definitely oversized data before materialising any rows.
+                require(tableTextBytes <= MAX_BACKUP_BYTES.toLong() - totalTextBytes) {
+                    "Backup exceeds the 10 MB safety limit"
+                }
+                totalTextBytes += tableTextBytes
             }
-            // The aggregate UTF-8 payload is a lower bound for the final JSON size.
-            // Reject a definitely oversized database before materialising its rows.
-            val tableTextBytes = db.rawQuery(
-                "SELECT COALESCE(SUM($expression), 0) FROM $table", null
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
-            require(tableTextBytes <= MAX_BACKUP_BYTES.toLong() - totalTextBytes) {
-                "Backup exceeds the 10 MB safety limit"
-            }
-            totalTextBytes += tableTextBytes
         }
     }
 
