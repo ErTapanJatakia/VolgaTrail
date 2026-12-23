@@ -738,7 +738,7 @@ class BackupValidationTest {
         } finally {
             plaintext.fill(0)
             encrypted.fill(0)
-            password.fill('\\u0000')
+            password.fill('\u0000')
         }
     }
 
@@ -784,7 +784,7 @@ class BackupValidationTest {
         } finally {
             plaintext.fill(0)
             encrypted.fill(0)
-            password.fill('\\u0000')
+            password.fill('\u0000')
         }
 
         assertEquals("Keep encrypted stream target", store.loadTrips().single().name)
