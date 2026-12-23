@@ -1056,6 +1056,9 @@ class BackupValidationTest {
 
     @Test
     fun concurrentAtomicUpdatesNeverProduceMixedBackupSnapshots() {
+        // Seed both sides with the same baseline before the writer starts. The
+        // first export may legitimately happen before its first committed update.
+        store.saveTrips(listOf(Trip(1L, "revision-0", "Moscow", "", "", "")))
         store.saveExpenses(listOf(Expense(1601L, "revision-0", 10.0, 1L)))
         val ready = java.util.concurrent.CountDownLatch(1)
         val writerFailure = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
