@@ -970,4 +970,5 @@ class LocalTripStoreTest {
         assertEquals(listOf(PackingItem(1304L, "Passport", true)), store.loadPacking())
         assertTrue(store.verifyDatabaseIntegrity().isHealthy)
     }
-\n}\n
+
+}
