@@ -187,6 +187,50 @@ class BackupValidationTest {
     }
 
     @Test
+    fun integrityDiagnosticsAreReadOnlyAndRepeatable() {
+        store.saveTrips(listOf(
+            Trip(41L, "Integrity owner", "Kazan", "", "", "preserve"),
+            Trip(42L, "Second trip", "Moscow", "", "", "")
+        ))
+        store.saveItinerary(41L, listOf(
+            ItineraryEvent(43L, 41L, "Museum", "2027-06-01")
+        ))
+        store.saveExpenses(listOf(Expense(44L, "Rail ticket", 1200.0, 41L)))
+
+        val beforeTrips = store.loadTrips()
+        val beforeEvents = store.loadItinerary(41L)
+        val beforeExpenses = store.loadExpenses()
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        val beforeVersion = db.version
+        val beforeTableCount = db.rawQuery(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'", null
+        ).use { it.moveToFirst(); it.getInt(0) }
+        db.close()
+
+        val first = store.verifyDatabaseIntegrity()
+        val second = store.verifyDatabaseIntegrity()
+
+        assertEquals(listOf("ok"), first.integrityMessages)
+        assertTrue(first.foreignKeyViolations.isEmpty())
+        assertTrue(first.isHealthy)
+        assertEquals(first, second)
+        assertEquals(beforeTrips, store.loadTrips())
+        assertEquals(beforeEvents, store.loadItinerary(41L))
+        assertEquals(beforeExpenses, store.loadExpenses())
+
+        val afterDb = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            assertEquals(beforeVersion, afterDb.version)
+            val afterTableCount = afterDb.rawQuery(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'", null
+            ).use { it.moveToFirst(); it.getInt(0) }
+            assertEquals(beforeTableCount, afterTableCount)
+        } finally {
+            afterDb.close()
+        }
+    }
+
+    @Test
     fun malformedOptionalCollectionsAndPreferencesAreRejectedWithoutReplacement() {
         listOf("itineraryEvents", "travelSegments", "accommodations", "travelDocuments", "emergencyContacts", "tripBudgets").forEach { key ->
             val malformed = backup().replace("\"$key\":[]", "\"$key\":{}")
