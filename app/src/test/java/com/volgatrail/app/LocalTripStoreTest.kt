@@ -528,6 +528,78 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun legacyMigrationRejectsInvalidDomainRecordsAndAllowsRepair() {
+        store.close()
+        val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+
+        fun assertRejectedAndRepair(
+            invalidTrips: String,
+            invalidExpenses: String,
+            invalidPacking: String,
+            repairedTrips: String,
+            repairedExpenses: String,
+            repairedPacking: String
+        ) {
+            context.deleteDatabase("volgatrail.db")
+            legacy.edit().clear()
+                .putString("trips", invalidTrips)
+                .putString("expenses", invalidExpenses)
+                .putString("packing", invalidPacking)
+                .putBoolean("english", true)
+                .commit()
+
+            val failed = LocalTripStore(context)
+            try {
+                failed.loadTrips()
+                throw AssertionError("Invalid legacy domain records must abort migration")
+            } catch (_: Exception) {
+                // The entire first-open transaction must fail closed.
+            } finally {
+                failed.close()
+            }
+
+            assertEquals(invalidTrips, legacy.getString("trips", null))
+            assertEquals(invalidExpenses, legacy.getString("expenses", null))
+            assertEquals(invalidPacking, legacy.getString("packing", null))
+            assertTrue(legacy.contains("english"))
+
+            legacy.edit()
+                .putString("trips", repairedTrips)
+                .putString("expenses", repairedExpenses)
+                .putString("packing", repairedPacking)
+                .commit()
+            val repaired = LocalTripStore(context)
+            try {
+                assertTrue(repaired.verifyDatabaseIntegrity().isHealthy)
+            } finally {
+                repaired.close()
+            }
+            assertFalse(legacy.contains("trips"))
+            assertFalse(legacy.contains("expenses"))
+            assertFalse(legacy.contains("packing"))
+            assertFalse(legacy.contains("english"))
+        }
+
+        val validTrips = """[{"id":201,"name":"Recovered","destination":"Kazan"}]"""
+        assertRejectedAndRepair(
+            """[{"id":201,"name":"","destination":"Kazan"}]""",
+            "[]", "[]",
+            validTrips, "[]", "[]"
+        )
+        assertRejectedAndRepair(
+            validTrips,
+            """[{"id":202,"title":"","amount":500.0,"tripId":201}]""",
+            "[]",
+            validTrips, """[{"id":202,"title":"Rail fare","amount":500.0,"tripId":201}]""", "[]"
+        )
+        assertRejectedAndRepair(
+            validTrips, "[]",
+            """[{"id":203,"label":"   ","packed":false}]""",
+            validTrips, "[]", """[{"id":203,"label":"Passport","packed":false}]"""
+        )
+    }
+
+    @Test
     fun newInstallationDoesNotClaimThatAnEmptyPackingListWasSaved() {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())

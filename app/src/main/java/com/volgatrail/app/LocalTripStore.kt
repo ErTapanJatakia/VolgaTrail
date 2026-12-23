@@ -1321,24 +1321,34 @@ private class VolgaTrailDatabase(context: Context) :
         for (index in 0 until tripArray.length()) {
             val item = tripArray.getJSONObject(index)
             val tripId = item.requiredLong("id")
+            val name = item.requiredString("name")
+            val destination = item.requiredString("destination")
+            val startDate = item.optionalString("start")
+            val endDate = item.optionalString("end")
+            val notes = item.optionalString("notes")
+            val stops = item.optionalArray("stops") ?: JSONArray()
+            val stopValues = (0 until stops.length()).map { stopIndex ->
+                (stops.get(stopIndex) as? String
+                    ?: throw IllegalArgumentException("Legacy itinerary stops must contain only strings"))
+                    .also { stop ->
+                        require(stop.isNotBlank()) { "Legacy itinerary stops cannot be blank" }
+                    }
+            }
+            require(tripId > 0 && TripDraft(name, destination, startDate, endDate, notes, stopValues).validationError() == null) {
+                "Legacy trips must have positive IDs, valid names, destinations and dates"
+            }
             db.insertOrThrow(
                 "trips", null,
                 ContentValues().apply {
-                    put("id", tripId); put("name", item.requiredString("name"))
-                    put("destination", item.requiredString("destination")); put("start_date", item.optionalString("start"))
-                    put("end_date", item.optionalString("end")); put("notes", item.optionalString("notes"))
+                    put("id", tripId); put("name", name); put("destination", destination)
+                    put("start_date", startDate); put("end_date", endDate); put("notes", notes)
                 }
             )
-            val stops = item.optionalArray("stops") ?: JSONArray()
-            for (stopIndex in 0 until stops.length()) {
-                val stop = stops.get(stopIndex) as? String
-                    ?: throw IllegalArgumentException("Legacy itinerary stops must contain only strings")
-                require(stop.isNotBlank()) { "Legacy itinerary stops cannot be blank" }
+            stopValues.forEachIndexed { stopIndex, stop ->
                 db.insertOrThrow(
                     "itinerary_stops", null,
                     ContentValues().apply {
-                        put("trip_id", tripId); put("position", stopIndex)
-                        put("stop", stop)
+                        put("trip_id", tripId); put("position", stopIndex); put("stop", stop)
                     }
                 )
             }
@@ -1347,12 +1357,18 @@ private class VolgaTrailDatabase(context: Context) :
         val expenseArray = JSONArray(expenses)
         for (index in 0 until expenseArray.length()) {
             val item = expenseArray.getJSONObject(index)
+            val expenseId = item.requiredLong("id")
+            val title = item.requiredString("title")
+            val amount = item.requiredFiniteDouble("amount")
+            val tripId = if (item.has("tripId") && !item.isNull("tripId")) item.requiredLong("tripId") else null
+            require(expenseId > 0 && ExpenseDraft(title, amount, tripId).validationError() == null) {
+                "Legacy expenses must have positive IDs, descriptions and finite positive amounts"
+            }
             db.insertOrThrow(
                 "expenses", null,
                 ContentValues().apply {
-                    put("id", item.requiredLong("id")); put("title", item.requiredString("title"))
-                    put("amount", item.requiredFiniteDouble("amount"))
-                    if (item.has("tripId") && !item.isNull("tripId")) put("trip_id", item.requiredLong("tripId"))
+                    put("id", expenseId); put("title", title); put("amount", amount)
+                    if (tripId == null) putNull("trip_id") else put("trip_id", tripId)
                 }
             )
         }
@@ -1360,11 +1376,16 @@ private class VolgaTrailDatabase(context: Context) :
         val packingArray = JSONArray(packing)
         for (index in 0 until packingArray.length()) {
             val item = packingArray.getJSONObject(index)
+            val itemId = item.requiredLong("id")
+            val label = item.requiredString("label")
+            val packed = item.requiredBoolean("packed")
+            require(itemId > 0 && label.isNotBlank()) {
+                "Legacy packing items must have positive IDs and nonblank labels"
+            }
             db.insertOrThrow(
                 "packing_items", null,
                 ContentValues().apply {
-                    put("id", item.requiredLong("id")); put("label", item.requiredString("label"))
-                    put("packed", if (item.requiredBoolean("packed")) 1 else 0)
+                    put("id", itemId); put("label", label); put("packed", if (packed) 1 else 0)
                 }
             )
         }
