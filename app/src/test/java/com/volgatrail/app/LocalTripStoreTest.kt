@@ -341,6 +341,58 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun lateLegacyMigrationConstraintFailureRollsBackAllRowsAndCanBeRetried() {
+        store.close()
+        val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+        val trips = """[{"id":81,"name":"Legacy journey","destination":"Kazan","start":"","end":"","notes":"preserve me","stops":["Station"]}]"""
+        val invalidExpenses = """[{"id":82,"title":"Rail fare","amount":-1.0,"tripId":81}]"""
+        legacy.edit()
+            .putString("trips", trips)
+            .putString("expenses", invalidExpenses)
+            .putString("packing", """[{"id":83,"label":"Passport","packed":true}]""")
+            .putBoolean("english", true)
+            .commit()
+
+        val failed = LocalTripStore(context)
+        try {
+            failed.loadTrips()
+            throw AssertionError("A late SQLite constraint failure must abort legacy migration")
+        } catch (_: Exception) {
+            // The expense constraint fails after the trip and its stop have been inserted.
+        } finally {
+            failed.close()
+        }
+
+        assertEquals(trips, legacy.getString("trips", null))
+        assertEquals(invalidExpenses, legacy.getString("expenses", null))
+        assertTrue(legacy.contains("packing"))
+        assertTrue(legacy.getBoolean("english", false))
+
+        // The SQLiteOpenHelper creation transaction must have rolled back every row,
+        // not just the category that failed, so the repaired source can be retried.
+        legacy.edit()
+            .putString("expenses", """[{"id":82,"title":"Rail fare","amount":1200.0,"tripId":81}]""")
+            .commit()
+        val retried = LocalTripStore(context)
+        try {
+            assertEquals("Legacy journey", retried.loadTrips().single().name)
+            assertEquals(listOf("Station"), retried.loadTrips().single().itineraryStops)
+            assertEquals(Expense(82L, "Rail fare", 1200.0, 81L), retried.loadExpenses().single())
+            assertEquals(PackingItem(83L, "Passport", true), retried.loadPacking().single())
+            assertTrue(retried.loadEnglish())
+            assertTrue(retried.hasSavedPackingList())
+            assertTrue(retried.verifyDatabaseIntegrity().isHealthy)
+        } finally {
+            retried.close()
+        }
+
+        assertFalse(legacy.contains("trips"))
+        assertFalse(legacy.contains("expenses"))
+        assertFalse(legacy.contains("packing"))
+        assertFalse(legacy.contains("english"))
+    }
+
+    @Test
     fun newInstallationDoesNotClaimThatAnEmptyPackingListWasSaved() {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())
