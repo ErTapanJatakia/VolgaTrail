@@ -17,18 +17,25 @@ import androidx.compose.ui.text.input.KeyboardType
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private lateinit var tripStore: LocalTripStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val store = LocalTripStore(this)
+        tripStore = LocalTripStore(this)
         setContent {
-            var selectedTheme by remember { mutableStateOf(VolgaTheme.fromId(store.loadTheme())) }
+            var selectedTheme by remember { mutableStateOf(VolgaTheme.fromId(tripStore.loadTheme())) }
             MaterialTheme(colorScheme = selectedTheme.colorScheme) {
-                VolgaTrailApp(store, selectedTheme) { theme ->
+                VolgaTrailApp(tripStore, selectedTheme) { theme ->
                     selectedTheme = theme
-                    store.saveTheme(theme.id)
+                    tripStore.saveTheme(theme.id)
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (::tripStore.isInitialized) tripStore.close()
+        super.onDestroy()
     }
 }
 
