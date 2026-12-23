@@ -329,6 +329,81 @@ class BackupValidationTest {
 
 
     @Test
+    fun backupBulkLoadsTripCategoriesOnceAndPreservesTripScopedOrdering() {
+        val first = Trip(1301L, "First", "Kazan", "", "", "")
+        val second = Trip(1302L, "Second", "Moscow", "", "", "")
+        store.saveTrips(listOf(first, second))
+        store.saveItinerary(1301L, listOf(
+            ItineraryEvent(1312L, 1301L, "Later", "2027-08-02", position = 0),
+            ItineraryEvent(1311L, 1301L, "Earlier", "2027-08-01", position = 4)
+        ))
+        store.saveItinerary(1302L, listOf(
+            ItineraryEvent(1321L, 1302L, "Second trip event", "2027-08-01")
+        ))
+        store.saveTravelSegments(1301L, listOf(
+            TravelSegment(1332L, 1301L, TravelSegmentType.TRAIN, origin = "A", destination = "B", position = 2),
+            TravelSegment(1331L, 1301L, TravelSegmentType.BUS, origin = "B", destination = "C", position = 1)
+        ))
+        store.saveTravelSegments(1302L, listOf(
+            TravelSegment(1341L, 1302L, TravelSegmentType.FLIGHT, origin = "C", destination = "D")
+        ))
+        store.saveAccommodations(1301L, listOf(
+            Accommodation(1352L, 1301L, "Later stay", checkInDate = "2027-08-03"),
+            Accommodation(1351L, 1301L, "Earlier stay", checkInDate = "2027-08-01")
+        ))
+        store.saveAccommodations(1302L, listOf(
+            Accommodation(1361L, 1302L, "Second trip stay")
+        ))
+        store.saveTravelDocuments(1301L, listOf(
+            TravelDocument(1371L, 1301L, "Earlier expiry", expiryDate = "2027-08-01")
+        ))
+        store.saveTravelDocuments(1302L, listOf(
+            TravelDocument(1381L, 1302L, "Later expiry", expiryDate = "2028-08-01")
+        ))
+        store.saveEmergencyContacts(1301L, listOf(
+            EmergencyContact(1392L, 1301L, "Zoe", phone = "100"),
+            EmergencyContact(1391L, 1301L, "Alice", phone = "101")
+        ))
+        store.saveEmergencyContacts(1302L, listOf(
+            EmergencyContact(1401L, 1302L, "Bob", phone = "102")
+        ))
+        store.saveTripBudget(TripBudget(1411L, 1301L, "RUB", 1000.0))
+        store.saveTripBudget(TripBudget(1421L, 1302L, "INR", 2000.0))
+
+        val output = java.io.ByteArrayOutputStream()
+        store.exportTo(output)
+        val json = org.json.JSONObject(output.toString("UTF-8"))
+
+        fun tripIds(category: String): List<Long> {
+            val records = json.getJSONArray(category)
+            return (0 until records.length()).map { records.getJSONObject(it).getLong("tripId") }
+        }
+        assertEquals(listOf(1301L, 1301L, 1302L), tripIds("itineraryEvents"))
+        assertEquals(listOf(1311L, 1312L, 1321L),
+            (0 until json.getJSONArray("itineraryEvents").length()).map {
+                json.getJSONArray("itineraryEvents").getJSONObject(it).getLong("id")
+            })
+        assertEquals(listOf(1301L, 1301L, 1302L), tripIds("travelSegments"))
+        assertEquals(listOf(1331L, 1332L, 1341L),
+            (0 until json.getJSONArray("travelSegments").length()).map {
+                json.getJSONArray("travelSegments").getJSONObject(it).getLong("id")
+            })
+        assertEquals(listOf(1301L, 1301L, 1302L), tripIds("accommodations"))
+        assertEquals(listOf(1351L, 1352L, 1361L),
+            (0 until json.getJSONArray("accommodations").length()).map {
+                json.getJSONArray("accommodations").getJSONObject(it).getLong("id")
+            })
+        assertEquals(listOf(1301L, 1302L), tripIds("travelDocuments"))
+        assertEquals(listOf(1301L, 1301L, 1302L), tripIds("emergencyContacts"))
+        assertEquals(listOf(1391L, 1392L, 1401L),
+            (0 until json.getJSONArray("emergencyContacts").length()).map {
+                json.getJSONArray("emergencyContacts").getJSONObject(it).getLong("id")
+            })
+        assertEquals(listOf(1301L, 1302L), tripIds("tripBudgets"))
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
     fun plaintextStreamExportAndImportRoundTripEveryRecordCategory() {
         val expectedTrip = Trip(1001L, "Plaintext round trip", "Kazan", "2027-05-01", "2027-05-03", "trip notes", listOf("Kremlin", "Bauman Street"))
         val expectedExpenses = listOf(
