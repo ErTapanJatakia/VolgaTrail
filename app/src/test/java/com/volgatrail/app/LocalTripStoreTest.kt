@@ -321,8 +321,8 @@ class LocalTripStoreTest {
             try {
                 failed.loadTrips()
                 throw AssertionError("Malformed legacy stop data must abort migration")
-            } catch (_: IllegalArgumentException) {
-                // Invalid values are not silently coerced into missing itinerary entries.
+            } catch (_: Exception) {
+                // JSON type errors and validation errors must both preserve the legacy source.
             } finally {
                 failed.close()
             }
