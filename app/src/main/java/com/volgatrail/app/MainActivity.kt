@@ -45,7 +45,9 @@ private fun VolgaTrailApp(store: LocalTripStore) {
 
     Scaffold(
         topBar = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            // Android 15+ enforces edge-to-edge for targetSdk 35. Keep the
+            // custom header below the status bar on gesture and 3-button devices.
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("VolgaTrail", style = MaterialTheme.typography.headlineMedium)
                     TextButton(onClick = {
@@ -57,7 +59,9 @@ private fun VolgaTrailApp(store: LocalTripStore) {
             }
         },
         bottomBar = {
-            NavigationBar {
+            // NavigationBar's default window insets include the bottom system
+            // navigation area, preventing overlap with gesture/3-button controls.
+            NavigationBar(windowInsets = WindowInsets.navigationBars) {
                 NavigationBarItem(selected = screen == Screen.TRIPS, onClick = { screen = Screen.TRIPS }, icon = { Text("✈") }, label = { Text(t("Поездки", "Trips")) })
                 NavigationBarItem(selected = screen == Screen.PACKING, onClick = { screen = Screen.PACKING }, icon = { Text("✓") }, label = { Text(t("Список", "Packing")) })
                 NavigationBarItem(selected = screen == Screen.EXPENSES, onClick = { screen = Screen.EXPENSES }, icon = { Text("₽") }, label = { Text(t("Расходы", "Expenses")) })
