@@ -173,6 +173,23 @@ class LocalTripStore(context: Context) : AutoCloseable {
     /** Releases the underlying SQLite helper and its open database connection. */
     override fun close() = helper.close()
 
+    fun loadTheme(): String = helper.readableDatabase.rawQuery(
+        "SELECT value FROM app_preferences WHERE key = ?", arrayOf("theme")
+    ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else "white_nights" }
+
+    fun saveTheme(value: String) {
+        require(value in setOf(
+            "white_nights", "kremlin_ruby", "baikal_ice", "siberian_taiga",
+            "northern_aurora", "golden_ring", "volga_sunset", "caucasus",
+            "hermitage_emerald", "arctic_expedition"
+        )) { "Unsupported VolgaTrail theme" }
+        helper.writableDatabase.insertWithOnConflict(
+            "app_preferences", null,
+            ContentValues().apply { put("key", "theme"); put("value", value) },
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
+    }
+
     fun loadEnglish(): Boolean = helper.readableDatabase.rawQuery(
         "SELECT value FROM app_preferences WHERE key = ?", arrayOf("english")
     ).use { cursor ->

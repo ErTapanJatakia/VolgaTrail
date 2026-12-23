@@ -12,20 +12,65 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { VolgaTrailApp(LocalTripStore(this)) } }
+        val store = LocalTripStore(this)
+        setContent {
+            var selectedTheme by remember { mutableStateOf(VolgaTheme.fromId(store.loadTheme())) }
+            MaterialTheme(colorScheme = selectedTheme.colorScheme) {
+                VolgaTrailApp(store, selectedTheme) { theme ->
+                    selectedTheme = theme
+                    store.saveTheme(theme.id)
+                }
+            }
+        }
     }
 }
 
 private enum class Screen { TRIPS, PACKING, EXPENSES, GUIDES }
 
+private enum class VolgaTheme(
+    val id: String, val titleRu: String, val titleEn: String,
+    val descriptionRu: String, val descriptionEn: String,
+    val primary: Color, val secondary: Color, val tertiary: Color,
+    val background: Color, val surface: Color
+) {
+    WHITE_NIGHTS("white_nights", "Белые ночи", "White Nights", "Санкт-Петербург · прохладный свет", "Saint Petersburg · cool twilight", Color(0xFF9CC9F5), Color(0xFFB7C8E3), Color(0xFFE8C98B), Color(0xFF101A2A), Color(0xFF1A2940)),
+    KREMLIN_RUBY("kremlin_ruby", "Кремлёвский рубин", "Kremlin Ruby", "Москва · гранатовые акценты", "Moscow · ruby accents", Color(0xFFFF6B73), Color(0xFFE6B56C), Color(0xFF9CC6A5), Color(0xFF211317), Color(0xFF332027)),
+    BAIKAL_ICE("baikal_ice", "Байкальский лёд", "Baikal Ice", "Байкал · ледяная бирюза", "Lake Baikal · glacial turquoise", Color(0xFF67D8D0), Color(0xFF9BC9F2), Color(0xFFE2F0F0), Color(0xFF0C2027), Color(0xFF16333D)),
+    SIBERIAN_TAIGA("siberian_taiga", "Сибирская тайга", "Siberian Taiga", "Сибирь · хвойный лес", "Siberia · deep evergreen", Color(0xFF9CCB91), Color(0xFFB8C9A1), Color(0xFFE0B878), Color(0xFF101D18), Color(0xFF1B3026)),
+    NORTHERN_AURORA("northern_aurora", "Северное сияние", "Northern Aurora", "Арктика · полярное сияние", "Arctic · aurora glow", Color(0xFF8FE3C2), Color(0xFFB7A4F4), Color(0xFF79C9E8), Color(0xFF101426), Color(0xFF1B213A)),
+    GOLDEN_RING("golden_ring", "Золотое кольцо", "Golden Ring", "Древние города · тёплое золото", "Historic towns · warm gold", Color(0xFFE8BD67), Color(0xFFC89B83), Color(0xFF9DBB9B), Color(0xFF211B12), Color(0xFF352A1B)),
+    VOLGA_SUNSET("volga_sunset", "Закат над Волгой", "Volga Sunset", "Волга · терракота и сумерки", "Volga · terracotta dusk", Color(0xFFFF9A76), Color(0xFFE9BD86), Color(0xFFB9A6DC), Color(0xFF241713), Color(0xFF38251F)),
+    CAUCASUS("caucasus", "Кавказские горы", "Caucasus Mountains", "Кавказ · камень и ледники", "Caucasus · stone and glaciers", Color(0xFFA9C9E8), Color(0xFFD4B78E), Color(0xFF9FC4B0), Color(0xFF171C24), Color(0xFF252F3A)),
+    HERMITAGE("hermitage_emerald", "Изумруд Эрмитажа", "Hermitage Emerald", "Петербург · музейная классика", "St Petersburg · museum elegance", Color(0xFF75C9A8), Color(0xFFD6B875), Color(0xFFB4C8D8), Color(0xFF111E1B), Color(0xFF1C302A)),
+    ARCTIC("arctic_expedition", "Арктическая экспедиция", "Arctic Expedition", "Северный морской путь · сталь и лёд", "Northern Sea Route · steel and ice", Color(0xFFB4D8E8), Color(0xFF8FB6C9), Color(0xFFE2C78C), Color(0xFF151D25), Color(0xFF253440));
+
+    val colorScheme: ColorScheme
+        get() = darkColorScheme(
+            primary = primary, onPrimary = Color(0xFF10202A),
+            secondary = secondary, onSecondary = Color(0xFF172027),
+            tertiary = tertiary, background = background,
+            onBackground = Color(0xFFF2F4F7), surface = surface,
+            onSurface = Color(0xFFF2F4F7), onSurfaceVariant = Color(0xFFD0D8E0)
+        )
+
+    companion object {
+        fun fromId(id: String): VolgaTheme = entries.firstOrNull { it.id == id } ?: WHITE_NIGHTS
+    }
+}
+
 @Composable
-private fun VolgaTrailApp(store: LocalTripStore) {
+private fun VolgaTrailApp(
+    store: LocalTripStore,
+    selectedTheme: VolgaTheme,
+    onThemeSelected: (VolgaTheme) -> Unit
+) {
     var english by remember { mutableStateOf(store.loadEnglish()) }
     var screen by remember { mutableStateOf(Screen.TRIPS) }
     var guideQuery by remember { mutableStateOf("") }
@@ -41,6 +86,7 @@ private fun VolgaTrailApp(store: LocalTripStore) {
     var showExpenseDialog by remember { mutableStateOf(false) }
     var editingExpense by remember { mutableStateOf<Expense?>(null) }
     var showPackingDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
     fun t(ru: String, en: String) = if (english) en else ru
 
     Scaffold(
@@ -50,10 +96,13 @@ private fun VolgaTrailApp(store: LocalTripStore) {
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("VolgaTrail", style = MaterialTheme.typography.headlineMedium)
-                    TextButton(onClick = {
-                        english = !english
-                        store.saveEnglish(english)
-                    }) { Text(if (english) "Русский" else "English") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { showThemeDialog = true }) { Text(t("Темы", "Themes")) }
+                        TextButton(onClick = {
+                            english = !english
+                            store.saveEnglish(english)
+                        }) { Text(if (english) "Русский" else "English") }
+                    }
                 }
                 Text(t("Путешествия по России — ваши планы всегда под рукой", "Explore Russia. Keep every plan close."), style = MaterialTheme.typography.bodyMedium)
             }
@@ -210,6 +259,33 @@ private fun VolgaTrailApp(store: LocalTripStore) {
             Spacer(Modifier.height(12.dp))
             }
         }
+    }
+
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            title = { Text(t("Темы России", "Russia-inspired themes")) },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                    VolgaTheme.entries.forEach { theme ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = selectedTheme == theme, onClick = {
+                                onThemeSelected(theme)
+                                showThemeDialog = false
+                            })
+                            Column(Modifier.weight(1f)) {
+                                Text(if (english) theme.titleEn else theme.titleRu, style = MaterialTheme.typography.titleSmall)
+                                Text(if (english) theme.descriptionEn else theme.descriptionRu, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Surface(color = theme.primary, shape = MaterialTheme.shapes.small, modifier = Modifier.size(22.dp)) {}
+                            Spacer(Modifier.width(5.dp))
+                            Surface(color = theme.secondary, shape = MaterialTheme.shapes.small, modifier = Modifier.size(22.dp)) {}
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showThemeDialog = false }) { Text(t("Закрыть", "Close")) } }
+        )
     }
 
     if (showTripDialog) TripDialog(english, editingTrip, plannedDestination, onDismiss = { showTripDialog = false; editingTrip = null; plannedDestination = null }) { draft ->
