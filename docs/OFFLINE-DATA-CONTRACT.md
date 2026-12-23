@@ -31,6 +31,7 @@ Travel-document records are metadata only. Do not store passport numbers, identi
 - Bounded stream readers tolerate zero-progress bulk reads by falling back to a single-byte read, preventing a stalled import loop; interrupted or oversized streams fail before database replacement. Encryption/decryption stream APIs reject passwords shorter than eight characters before consuming the input.
 - Backup snapshots are read within a single SQLite read transaction so concurrent writes cannot produce a mixed-time export.
 - Backup generation loads the trip collection once per snapshot and reuses it when collecting each trip-owned category, avoiding redundant trip-list queries while preserving the same transaction boundary.
+- Trip list loading uses one ordered `LEFT JOIN` for trips and itinerary stops rather than issuing one stop query per trip; this avoids N+1 database round trips while preserving trip row order, stop position order and trips with no stops.
 - The backup preserves both language preference and whether the packing list was explicitly initialised; older backups without that preference retain the historical restore default.
 - Plaintext stream export/import overloads are available to document adapters; the Android document-URI methods delegate to the same bounded stream implementation.
 - Schema version 1 backups remain importable; records introduced in version 2 are treated as empty when absent.

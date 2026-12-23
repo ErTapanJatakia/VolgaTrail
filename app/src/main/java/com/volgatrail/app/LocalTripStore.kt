@@ -144,35 +144,34 @@ class LocalTripStore(context: Context) : AutoCloseable {
         )
     }
 
+    /**
+     * Loads trips and ordered stops in one joined query. The previous per-trip
+     * stop lookup made list loading issue one additional SQLite query per trip.
+     */
     fun loadTrips(): List<Trip> = helper.readableDatabase.rawQuery(
-        "SELECT id, name, destination, start_date, end_date, notes FROM trips ORDER BY rowid",
+        """SELECT t.id, t.name, t.destination, t.start_date, t.end_date, t.notes, s.stop
+            FROM trips t
+            LEFT JOIN itinerary_stops s ON s.trip_id = t.id
+            ORDER BY t.rowid, s.position""".trimIndent(),
         null
     ).use { cursor ->
-        buildList {
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(0)
-                add(
-                    Trip(
-                        id = id,
-                        name = cursor.getString(1),
-                        destination = cursor.getString(2),
-                        startDate = cursor.getString(3),
-                        endDate = cursor.getString(4),
-                        notes = cursor.getString(5),
-                        itineraryStops = loadStops(id)
-                    )
-                )
+        val rows = LinkedHashMap<Long, Pair<Trip, MutableList<String>>>()
+        while (cursor.moveToNext()) {
+            val id = cursor.getLong(0)
+            val entry = rows.getOrPut(id) {
+                Trip(
+                    id = id,
+                    name = cursor.getString(1),
+                    destination = cursor.getString(2),
+                    startDate = cursor.getString(3),
+                    endDate = cursor.getString(4),
+                    notes = cursor.getString(5)
+                ) to mutableListOf()
             }
+            if (!cursor.isNull(6)) entry.second.add(cursor.getString(6))
         }
+        rows.values.map { (trip, stops) -> trip.copy(itineraryStops = stops.toList()) }
     }
-
-    private fun loadStops(tripId: Long): List<String> =
-        helper.readableDatabase.rawQuery(
-            "SELECT stop FROM itinerary_stops WHERE trip_id = ? ORDER BY position",
-            arrayOf(tripId.toString())
-        ).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
-        }
 
     fun saveTrips(items: List<Trip>) {
         require(items.map { it.id }.distinct().size == items.size) { "Trip IDs must be unique" }

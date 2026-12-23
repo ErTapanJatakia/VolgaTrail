@@ -194,6 +194,18 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun tripLoadingPreservesTripAndStopOrderingAcrossEmptyAndPopulatedTrips() {
+        val expected = listOf(
+            Trip(31L, "First", "Kazan", "", "", "", listOf("Station", "Hotel", "Museum")),
+            Trip(12L, "Second", "Perm", "", "", "", emptyList()),
+            Trip(27L, "Third", "Ufa", "", "", "", listOf("Airport"))
+        )
+        store.saveTrips(expected)
+
+        assertEquals(expected, store.loadTrips())
+    }
+
+    @Test
     fun tripEditsPreserveLinkedExpensesAndTripRemovalDetachesThem() {
         val trip = Trip(1L, "Volga weekend", "Kazan", "", "", "Initial note", listOf("Kremlin"))
         store.saveTrips(listOf(trip))
