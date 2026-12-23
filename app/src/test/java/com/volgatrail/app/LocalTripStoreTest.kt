@@ -393,6 +393,61 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun legacyMigrationRejectsWrongRootCollectionTypesAndPreservesAllSourceKeys() {
+        store.close()
+        val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+        val malformedCases = listOf(
+            mapOf("trips" to """{"id":91}"""),
+            mapOf("expenses" to """{"id":92}"""),
+            mapOf("packing" to """{"id":93}""")
+        )
+
+        malformedCases.forEach { invalid ->
+            context.deleteDatabase("volgatrail.db")
+            legacy.edit().clear()
+                .putString("trips", invalid["trips"] ?: """[{"id":91,"name":"Valid","destination":"Kazan"}]""")
+                .putString("expenses", invalid["expenses"] ?: "[]")
+                .putString("packing", invalid["packing"] ?: "[]")
+                .putBoolean("english", true)
+                .commit()
+
+            val failed = LocalTripStore(context)
+            try {
+                failed.loadTrips()
+                throw AssertionError("Legacy collections must be JSON arrays")
+            } catch (_: Exception) {
+                // Root-type mismatch must abort the SQLiteOpenHelper creation transaction.
+            } finally {
+                failed.close()
+            }
+
+            invalid.forEach { (key, value) ->
+                assertEquals("Malformed $key source must remain available", value, legacy.getString(key, null))
+            }
+            assertTrue(legacy.contains("english"))
+        }
+
+        legacy.edit().clear()
+            .putString("trips", """[{"id":91,"name":"Recovered","destination":"Kazan"}]""")
+            .putString("expenses", "[]")
+            .putString("packing", "[]")
+            .putBoolean("english", true)
+            .commit()
+        val retried = LocalTripStore(context)
+        try {
+            assertEquals("Recovered", retried.loadTrips().single().name)
+            assertTrue(retried.loadEnglish())
+            assertTrue(retried.verifyDatabaseIntegrity().isHealthy)
+        } finally {
+            retried.close()
+        }
+        assertFalse(legacy.contains("trips"))
+        assertFalse(legacy.contains("expenses"))
+        assertFalse(legacy.contains("packing"))
+        assertFalse(legacy.contains("english"))
+    }
+
+    @Test
     fun newInstallationDoesNotClaimThatAnEmptyPackingListWasSaved() {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())
