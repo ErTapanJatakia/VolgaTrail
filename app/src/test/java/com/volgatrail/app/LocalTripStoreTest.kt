@@ -448,6 +448,46 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun legacyMigrationRejectsOrphanExpenseReferencesAndRetriesAfterRepair() {
+        store.close()
+        val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+        val trips = """[{"id":101,"name":"Legacy trip","destination":"Moscow"}]"""
+        val orphanExpense = """[{"id":102,"title":"Unlinked fare","amount":900.0,"tripId":404}]"""
+        legacy.edit()
+            .putString("trips", trips)
+            .putString("expenses", orphanExpense)
+            .putString("packing", "[]")
+            .commit()
+
+        val failed = LocalTripStore(context)
+        try {
+            failed.loadTrips()
+            throw AssertionError("Migration must not retain expenses with missing trip owners")
+        } catch (_: Exception) {
+            // SQLite foreign-key enforcement must abort the complete migration.
+        } finally {
+            failed.close()
+        }
+        assertEquals(trips, legacy.getString("trips", null))
+        assertEquals(orphanExpense, legacy.getString("expenses", null))
+
+        legacy.edit()
+            .putString("expenses", """[{"id":102,"title":"Linked fare","amount":900.0,"tripId":101}]""")
+            .commit()
+        val retried = LocalTripStore(context)
+        try {
+            assertEquals("Legacy trip", retried.loadTrips().single().name)
+            assertEquals(Expense(102L, "Linked fare", 900.0, 101L), retried.loadExpenses().single())
+            assertTrue(retried.verifyDatabaseIntegrity().isHealthy)
+        } finally {
+            retried.close()
+        }
+        assertFalse(legacy.contains("trips"))
+        assertFalse(legacy.contains("expenses"))
+        assertFalse(legacy.contains("packing"))
+    }
+
+    @Test
     fun newInstallationDoesNotClaimThatAnEmptyPackingListWasSaved() {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())
