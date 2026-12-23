@@ -110,6 +110,22 @@ class BackupEncryptionTest {
     }
 
     @Test
+    fun streamEncryptionAndDecryptionSafelyGrowWipingBuffers() {
+        val plain = ByteArray(512 * 1024) { index -> (index % 251).toByte() }
+        val encrypted = ByteArrayOutputStream()
+        BackupEncryption.encryptStream(
+            ByteArrayInputStream(plain), encrypted, "correct-password".toCharArray()
+        )
+        val restored = ByteArrayOutputStream()
+        BackupEncryption.decryptStream(
+            ByteArrayInputStream(encrypted.toByteArray()), restored, "correct-password".toCharArray()
+        )
+
+        assertArrayEquals(plain, restored.toByteArray())
+        plain.fill(0)
+    }
+
+    @Test
     fun streamDecryptionWritesNothingUntilAuthenticationSucceeds() {
         val encrypted = BackupEncryption.encrypt(
             "do not release unauthenticated plaintext".toByteArray(), "correct-password".toCharArray()

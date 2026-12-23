@@ -145,21 +145,48 @@ object BackupEncryption {
         }
     }
 
-    private class WipingBufferOutputStream : ByteArrayOutputStream() {
+    private class WipingBufferOutputStream(private val maxCapacity: Int) {
+        private var buffer = ByteArray(minOf(32 * 1024, maxCapacity))
+        private var count = 0
+
+        fun write(value: Int) {
+            ensureCapacity(count + 1)
+            buffer[count++] = value.toByte()
+        }
+
+        fun write(bytes: ByteArray, offset: Int, length: Int) {
+            require(offset >= 0 && length >= 0 && offset <= bytes.size - length) {
+                "Invalid encrypted backup buffer range"
+            }
+            ensureCapacity(count + length)
+            bytes.copyInto(buffer, count, offset, offset + length)
+            count += length
+        }
+
         fun takeBytesAndWipe(): ByteArray {
-            val copy = toByteArray()
+            val copy = buffer.copyOf(count)
             wipe()
             return copy
         }
 
         fun wipe() {
-            buf.fill(0)
-            reset()
+            buffer.fill(0)
+            count = 0
+        }
+
+        private fun ensureCapacity(required: Int) {
+            require(required <= maxCapacity) { "Backup file exceeds the safety limit" }
+            if (required <= buffer.size) return
+            val nextCapacity = maxOf(required, minOf(maxCapacity, maxOf(1, buffer.size) * 2))
+            val replacement = buffer.copyOf(nextCapacity)
+            // Clear superseded plaintext/envelope storage before it becomes unreachable.
+            buffer.fill(0)
+            buffer = replacement
         }
     }
 
     private fun readBounded(input: java.io.InputStream, maximum: Int): ByteArray {
-        val output = WipingBufferOutputStream()
+        val output = WipingBufferOutputStream(maximum)
         val buffer = ByteArray(8192)
         try {
             var total = 0

@@ -39,16 +39,48 @@ data class BackupImportResult(
     val budgetsImported: Int = 0
 )
 
-private class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
+private class WipingByteArrayOutputStream(
+    private val maxCapacity: Int = MAX_BACKUP_BYTES
+) {
+    private var buffer = ByteArray(minOf(32 * 1024, maxCapacity))
+    private var count = 0
+
+    fun size(): Int = count
+
+    fun write(value: Int) {
+        ensureCapacity(count + 1)
+        buffer[count++] = value.toByte()
+    }
+
+    fun write(bytes: ByteArray, offset: Int, length: Int) {
+        require(offset >= 0 && length >= 0 && offset <= bytes.size - length) {
+            "Invalid backup buffer range"
+        }
+        ensureCapacity(count + length)
+        bytes.copyInto(buffer, count, offset, offset + length)
+        count += length
+    }
+
     fun takeBytesAndWipe(): ByteArray {
-        val copy = toByteArray()
+        val copy = buffer.copyOf(count)
         wipe()
         return copy
     }
 
     fun wipe() {
-        buf.fill(0)
-        reset()
+        buffer.fill(0)
+        count = 0
+    }
+
+    private fun ensureCapacity(required: Int) {
+        require(required <= maxCapacity) { "Backup file exceeds the 10 MB safety limit" }
+        if (required <= buffer.size) return
+        val nextCapacity = maxOf(required, minOf(maxCapacity, maxOf(1, buffer.size) * 2))
+        val replacement = buffer.copyOf(nextCapacity)
+        // ByteArrayOutputStream's automatic growth leaves its previous backing
+        // array for garbage collection. Clear it immediately before replacing it.
+        buffer.fill(0)
+        buffer = replacement
     }
 }
 
