@@ -1,6 +1,5 @@
 package com.volgatrail.app
 
-import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.GeneralSecurityException
@@ -52,12 +51,13 @@ object BackupEncryption {
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(TAG_BITS, iv))
             cipher.updateAAD(header)
             val encrypted = cipher.doFinal(plaintext)
-            return try {
-                ByteArrayOutputStream(header.size + encrypted.size).apply {
-                    write(header)
-                    write(encrypted)
-                }.toByteArray()
+            val envelope = WipingBufferOutputStream(HEADER_BYTES + MAX_PLAINTEXT_BYTES + 16)
+            try {
+                envelope.write(header)
+                envelope.write(encrypted)
+                return envelope.takeBytesAndWipe()
             } finally {
+                envelope.wipe()
                 encrypted.fill(0)
             }
         } finally {
@@ -145,16 +145,20 @@ object BackupEncryption {
         }
     }
 
-    private class WipingBufferOutputStream(private val maxCapacity: Int) {
+    private class WipingBufferOutputStream(private val maxCapacity: Int) : java.io.OutputStream() {
         private var buffer = ByteArray(minOf(32 * 1024, maxCapacity))
         private var count = 0
 
-        fun write(value: Int) {
+        init {
+            require(maxCapacity > 0) { "Maximum encrypted backup capacity must be positive" }
+        }
+
+        override fun write(value: Int) {
             ensureCapacity(count + 1)
             buffer[count++] = value.toByte()
         }
 
-        fun write(bytes: ByteArray, offset: Int, length: Int) {
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
             require(offset >= 0 && length >= 0 && offset <= bytes.size - length) {
                 "Invalid encrypted backup buffer range"
             }
