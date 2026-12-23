@@ -108,21 +108,30 @@ class LocalTripStore(context: Context) : AutoCloseable {
      */
     fun verifyDatabaseIntegrity(): DatabaseIntegrityReport {
         val db = helper.readableDatabase
-        val integrity = db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
-        }
-        val foreignKeys = db.rawQuery("PRAGMA foreign_key_check", null).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    val table = cursor.getString(0)
-                    val rowId = if (cursor.isNull(1)) "null" else cursor.getString(1)
-                    val parent = cursor.getString(2)
-                    val constraint = cursor.getInt(3)
-                    add("$table row $rowId references missing $parent (constraint $constraint)")
+        // Both PRAGMAs must inspect the same committed database state. Without a
+        // transaction, a writer could commit between integrity_check and
+        // foreign_key_check, producing a report assembled from two snapshots.
+        db.beginTransactionNonExclusive()
+        try {
+            val integrity = db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+            val foreignKeys = db.rawQuery("PRAGMA foreign_key_check", null).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        val table = cursor.getString(0)
+                        val rowId = if (cursor.isNull(1)) "null" else cursor.getString(1)
+                        val parent = cursor.getString(2)
+                        val constraint = cursor.getInt(3)
+                        add("$table row $rowId references missing $parent (constraint $constraint)")
+                    }
                 }
             }
+            db.setTransactionSuccessful()
+            return DatabaseIntegrityReport(integrity, foreignKeys)
+        } finally {
+            db.endTransaction()
         }
-        return DatabaseIntegrityReport(integrity, foreignKeys)
     }
 
     /** Releases the underlying SQLite helper and its open database connection. */
