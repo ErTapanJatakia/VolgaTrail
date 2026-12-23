@@ -651,6 +651,66 @@ class BackupValidationTest {
     }
 
     @Test
+    fun failingPlaintextOutputStreamDoesNotMutateLocalDatabase() {
+        store.saveTrips(listOf(Trip(1501L, "Export source", "Kazan", "", "", "preserve")))
+        val before = store.loadTrips()
+        val failingOutput = object : java.io.OutputStream() {
+            override fun write(value: Int) {
+                throw java.io.IOException("simulated destination failure")
+            }
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                throw java.io.IOException("simulated destination failure")
+            }
+        }
+
+        try {
+            store.exportTo(failingOutput)
+            throw AssertionError("Destination I/O failure must propagate")
+        } catch (_: java.io.IOException) {
+            // Expected: the local snapshot remains read-only.
+        }
+
+        assertEquals(before, store.loadTrips())
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
+    fun failingBackupInputStreamDoesNotReplaceExistingDatabase() {
+        store.saveTrips(listOf(Trip(1502L, "Keep on interrupted import", "Moscow", "", "", "")))
+        val validBackup = backup().toByteArray(Charsets.UTF_8)
+        val failingInput = object : java.io.InputStream() {
+            private var delivered = false
+            override fun read(): Int {
+                if (!delivered) {
+                    delivered = true
+                    return validBackup[0].toInt() and 0xff
+                }
+                throw java.io.IOException("simulated interrupted backup read")
+            }
+            override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+                if (!delivered && length > 0) {
+                    delivered = true
+                    bytes[offset] = validBackup[0]
+                    return 1
+                }
+                throw java.io.IOException("simulated interrupted backup read")
+            }
+        }
+
+        try {
+            store.importFrom(failingInput)
+            throw AssertionError("Interrupted backup input must fail")
+        } catch (_: java.io.IOException) {
+            // The full stream is read and validated before database replacement.
+        } finally {
+            validBackup.fill(0)
+        }
+
+        assertEquals("Keep on interrupted import", store.loadTrips().single().name)
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
     fun integrityDiagnosticApiReportsHealthyRestoredDatabase() {
         store.saveTrips(listOf(Trip(2L, "Integrity target", "Kazan", "", "", "")))
         store.saveItinerary(2L, listOf(ItineraryEvent(3L, 2L, "Museum", "2027-05-02")))

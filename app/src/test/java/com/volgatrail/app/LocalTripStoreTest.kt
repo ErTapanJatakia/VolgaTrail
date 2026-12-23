@@ -1111,21 +1111,37 @@ class LocalTripStoreTest {
     }
 
     @Test
-    fun failedDatabaseWriteDuringBackupRestoreRollsBackTheEntireReplacement() {
-        val trip = Trip(1301L, "Existing trip", "Kazan", "", "", "Keep this")
+    fun lateDatabaseWriteFailureDuringBackupRestoreRollsBackEveryCategoryAndPreference() {
+        val trip = Trip(1301L, "Existing trip", "Kazan", "2027-09-01", "2027-09-05", "Keep this", listOf("Old town"))
         val expense = Expense(1302L, "Existing expense", 900.0, 1301L)
-        val event = ItineraryEvent(1303L, 1301L, "Existing event", "2027-09-01")
+        val event = ItineraryEvent(1303L, 1301L, "Existing event", "2027-09-02", "10:00", "11:00", "Centre", "Keep", 1)
+        val segment = TravelSegment(1305L, 1301L, TravelSegmentType.TRAIN, "Rail", "Kazan", "Moscow")
+        val stay = Accommodation(1306L, 1301L, "Existing hotel", "Old address")
+        val document = TravelDocument(1307L, 1301L, "Existing ticket", "Rail")
+        val contact = EmergencyContact(1308L, 1301L, "Existing contact", "Friend", "+79990000000")
+        val budget = TripBudget(1309L, 1301L, "RUB", 9000.0)
+        val packing = PackingItem(1304L, "Existing passport", true)
+
         store.saveTrips(listOf(trip))
         store.saveExpenses(listOf(expense))
         store.saveItinerary(1301L, listOf(event))
-        store.savePacking(listOf(PackingItem(1304L, "Passport", true)))
+        store.saveTravelSegments(1301L, listOf(segment))
+        store.saveAccommodations(1301L, listOf(stay))
+        store.saveTravelDocuments(1301L, listOf(document))
+        store.saveEmergencyContacts(1301L, listOf(contact))
+        store.saveTripBudget(budget)
+        store.savePacking(listOf(packing))
+        store.saveEnglish(true)
 
         val backup = java.io.ByteArrayOutputStream().also(store::exportTo).toByteArray()
+
+        // Fail at the final restored category, after trips, expenses, packing and
+        // every travel-planning table have already been deleted/reinserted.
         val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
         try {
             db.execSQL(
-                """CREATE TRIGGER fail_restore_event BEFORE INSERT ON itinerary_events
-                   BEGIN SELECT RAISE(ABORT, 'simulated storage failure'); END"""
+                """CREATE TRIGGER fail_restore_budget BEFORE INSERT ON trip_budgets
+                   BEGIN SELECT RAISE(ABORT, 'simulated late storage failure'); END"""
             )
         } finally {
             db.close()
@@ -1133,16 +1149,24 @@ class LocalTripStoreTest {
 
         try {
             store.importFrom(java.io.ByteArrayInputStream(backup))
-            throw AssertionError("A database write failure must abort backup replacement")
+            throw AssertionError("A late database write failure must abort the complete restore")
         } catch (_: android.database.sqlite.SQLiteException) {
-            // Expected: the transaction must roll back earlier deletes and inserts too.
+            // Expected: replacement must roll back across all tables and preferences.
+        } finally {
+            backup.fill(0)
         }
 
         assertEquals(listOf(trip), store.loadTrips())
         assertEquals(listOf(expense), store.loadExpenses())
+        assertEquals(listOf(packing), store.loadPacking())
         assertEquals(listOf(event), store.loadItinerary(1301L))
-        assertEquals(listOf(PackingItem(1304L, "Passport", true)), store.loadPacking())
+        assertEquals(listOf(segment), store.loadTravelSegments(1301L))
+        assertEquals(listOf(stay), store.loadAccommodations(1301L))
+        assertEquals(listOf(document), store.loadTravelDocuments(1301L))
+        assertEquals(listOf(contact), store.loadEmergencyContacts(1301L))
+        assertEquals(budget, store.loadTripBudget(1301L))
+        assertTrue(store.loadEnglish())
+        assertTrue(store.hasSavedPackingList())
         assertTrue(store.verifyDatabaseIntegrity().isHealthy)
     }
-
 }
