@@ -633,4 +633,53 @@ class BackupValidationTest {
             db.close()
         }
     }
+
+    @Test
+    fun structuredRecordOrderingAndTimeRangesAreValidatedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            itinerary = """[{"id":3,"tripId":2,"title":"Museum","date":"2027-05-02","position":-1}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            itinerary = """[{"id":3,"tripId":2,"title":"Museum","date":"2027-05-02","startTime":"18:00","endTime":"17:00"}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            segments = """[{"id":4,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","position":-1}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            segments = """[{"id":4,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","position":1.5}]"""
+        ))
+    }
+
+    @Test
+    fun accommodationContactAndBudgetDomainLimitsAreValidatedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            stays = """[{"id":5,"tripId":2,"name":"Hotel","checkInDate":"2027-05-04","checkOutDate":"2027-05-03"}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            contacts = """[{"id":6,"tripId":2,"name":"Host","phone":"${"9".repeat(41)}"}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            budgets = """[{"id":7,"tripId":2,"currencyCode":"INR","plannedAmount":0}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            budgets = """[{"id":7,"tripId":2,"currencyCode":"INR","plannedAmount":-1}]"""
+        ))
+    }
+
+    @Test
+    fun malformedRequiredAndOptionalStructuredTextIsRejectedBeforeReplacement() {
+        assertRejectedWithoutReplacement(backup(
+            itinerary = """[{"id":3,"tripId":2,"title":42,"date":"2027-05-02"}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            segments = """[{"id":4,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","provider":null}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            stays = """[{"id":5,"tripId":2,"name":"Hotel","address":false}]"""
+        ))
+        assertRejectedWithoutReplacement(backup(
+            contacts = """[{"id":6,"tripId":2,"name":"Host","phone":123456}]"""
+        ))
+    }
+
 }
