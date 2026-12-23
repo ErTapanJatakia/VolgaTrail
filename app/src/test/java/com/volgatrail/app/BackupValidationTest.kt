@@ -309,6 +309,19 @@ class BackupValidationTest {
     }
 
     @Test
+    fun malformedPresentBackupChecksumsAreRejectedWithoutReplacement() {
+        assertRejectedWithoutReplacement(
+            backup().dropLast(1) + ""","payloadSha256":""}"""
+        )
+        assertRejectedWithoutReplacement(
+            backup().dropLast(1) + ""","payloadSha256":7}"""
+        )
+        assertRejectedWithoutReplacement(
+            backup().dropLast(1) + ""","payloadSha256":"abcd"}"""
+        )
+    }
+
+    @Test
     fun checksumMismatchIsRejectedWithoutReplacement() {
         val payload = backup().dropLast(1) + ",\"payloadSha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"}"
         assertRejectedWithoutReplacement(payload)
