@@ -164,6 +164,15 @@ object BackupEncryption {
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
+                if (count == 0) {
+                    // Defensive fallback for streams that return zero without reaching EOF.
+                    val singleByte = input.read()
+                    if (singleByte < 0) break
+                    require(total < maximum) { "Backup file exceeds the safety limit" }
+                    output.write(singleByte)
+                    total++
+                    continue
+                }
                 require(total <= maximum - count) { "Backup file exceeds the safety limit" }
                 total += count
                 output.write(buffer, 0, count)

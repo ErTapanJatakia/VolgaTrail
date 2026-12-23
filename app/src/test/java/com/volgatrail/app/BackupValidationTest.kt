@@ -711,6 +711,110 @@ class BackupValidationTest {
     }
 
     @Test
+    fun zeroProgressBulkReadsAreHandledForPlaintextAndEncryptedPreview() {
+        fun zeroProgressOnce(bytes: ByteArray): java.io.InputStream =
+            object : java.io.ByteArrayInputStream(bytes) {
+                private var returnZero = true
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (returnZero) {
+                        returnZero = false
+                        return 0
+                    }
+                    return super.read(buffer, offset, length)
+                }
+            }
+
+        val plaintext = backup().toByteArray(Charsets.UTF_8)
+        val plaintextPreview = store.previewBackup(zeroProgressOnce(plaintext))
+        assertEquals(1, plaintextPreview.tripsImported)
+        assertEquals("Preview must not replace existing records", "Keep existing", store.loadTrips().single().name)
+
+        val password = "volga-backup-password".toCharArray()
+        val encrypted = BackupEncryption.encrypt(plaintext, password)
+        try {
+            val encryptedPreview = store.previewEncryptedBackup(zeroProgressOnce(encrypted), password)
+            assertEquals(1, encryptedPreview.tripsImported)
+            assertEquals("Encrypted preview must not replace existing records", "Keep existing", store.loadTrips().single().name)
+        } finally {
+            plaintext.fill(0)
+            encrypted.fill(0)
+            password.fill('\\u0000')
+        }
+    }
+
+    @Test
+    fun interruptedEncryptedStreamsDoNotReplaceExistingDatabaseDuringPreviewOrImport() {
+        store.saveTrips(listOf(Trip(1701L, "Keep encrypted stream target", "Moscow", "", "", "")))
+        val password = "volga-backup-password".toCharArray()
+        val plaintext = backup().toByteArray(Charsets.UTF_8)
+        val encrypted = BackupEncryption.encrypt(plaintext, password)
+
+        fun interruptedStream(): java.io.InputStream = object : java.io.InputStream() {
+            private var delivered = false
+            override fun read(): Int {
+                if (!delivered) {
+                    delivered = true
+                    return encrypted[0].toInt() and 0xff
+                }
+                throw java.io.IOException("simulated encrypted stream interruption")
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (!delivered && length > 0) {
+                    delivered = true
+                    buffer[offset] = encrypted[0]
+                    return 1
+                }
+                throw java.io.IOException("simulated encrypted stream interruption")
+            }
+        }
+
+        try {
+            try {
+                store.previewEncryptedBackup(interruptedStream(), password)
+                throw AssertionError("Interrupted encrypted preview must fail")
+            } catch (_: java.io.IOException) {
+                // The full envelope is buffered before authentication or parsing.
+            }
+            try {
+                store.importEncryptedFrom(interruptedStream(), password)
+                throw AssertionError("Interrupted encrypted import must fail")
+            } catch (_: java.io.IOException) {
+                // The database replacement must not begin for an incomplete envelope.
+            }
+        } finally {
+            plaintext.fill(0)
+            encrypted.fill(0)
+            password.fill('\\u0000')
+        }
+
+        assertEquals("Keep encrypted stream target", store.loadTrips().single().name)
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
+    fun oversizedBackupPreviewsAreRejectedWithoutChangingExistingRecords() {
+        val oversizedPlaintext = java.io.ByteArrayInputStream(ByteArray(10 * 1024 * 1024 + 1))
+        try {
+            store.previewBackup(oversizedPlaintext)
+            throw AssertionError("Oversized plaintext preview must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Preview and import share the same strict plaintext limit.
+        }
+
+        val encryptedEnvelopeLimit = 4 + 1 + 4 + 16 + 12 + 10 * 1024 * 1024 + 16
+        val oversizedEncrypted = java.io.ByteArrayInputStream(ByteArray(encryptedEnvelopeLimit + 1))
+        try {
+            store.previewEncryptedBackup(oversizedEncrypted, "volga-backup-password".toCharArray())
+            throw AssertionError("Oversized encrypted preview must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Reject the envelope before allocating or attempting key derivation.
+        }
+
+        assertEquals("Keep existing", store.loadTrips().single().name)
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
     fun integrityDiagnosticApiReportsHealthyRestoredDatabase() {
         store.saveTrips(listOf(Trip(2L, "Integrity target", "Kazan", "", "", "")))
         store.saveItinerary(2L, listOf(ItineraryEvent(3L, 2L, "Museum", "2027-05-02")))

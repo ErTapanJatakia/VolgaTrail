@@ -71,6 +71,16 @@ private fun readBackupUtf8(input: java.io.InputStream): String {
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
+            if (count == 0) {
+                // Defensive fallback for non-conforming streams that report no progress.
+                val singleByte = input.read()
+                if (singleByte < 0) break
+                require(output.size() < MAX_BACKUP_BYTES) {
+                    "Backup file exceeds the 10 MB safety limit"
+                }
+                output.write(singleByte)
+                continue
+            }
             require(output.size() <= MAX_BACKUP_BYTES - count) {
                 "Backup file exceeds the 10 MB safety limit"
             }
