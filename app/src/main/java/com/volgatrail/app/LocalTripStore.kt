@@ -311,7 +311,6 @@ class LocalTripStore(context: Context) : AutoCloseable {
     private fun requireTripIds(db: SQLiteDatabase, ids: Collection<Long>) {
         val uniqueIds = ids.toSet()
         if (uniqueIds.isEmpty()) return
-        val placeholders = uniqueIds.joinToString(",") { "?" }
         // Stay below SQLite's bind-parameter ceiling even when a bulk expense
         // replacement references a very large number of distinct trips.
         var found = 0
