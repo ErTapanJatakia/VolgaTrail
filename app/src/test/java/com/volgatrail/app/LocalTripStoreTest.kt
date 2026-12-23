@@ -283,8 +283,8 @@ class LocalTripStoreTest {
         try {
             failed.loadTrips()
             throw AssertionError("A present non-array legacy stops value must abort migration")
-        } catch (_: IllegalArgumentException) {
-            // Legacy migration must fail closed instead of silently dropping the stops.
+        } catch (_: Exception) {
+            // JSON type errors and validation errors both abort migration without consuming the source.
         } finally {
             failed.close()
         }
