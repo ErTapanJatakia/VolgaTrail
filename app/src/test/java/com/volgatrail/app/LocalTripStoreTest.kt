@@ -273,6 +273,38 @@ class LocalTripStoreTest {
     }
 
     @Test
+    fun malformedLegacyItineraryStopsAbortMigrationAndRemainRepairable() {
+        store.close()
+        val legacy = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
+        val malformed = """[{"id":71,"name":"Legacy trip","destination":"Kazan","stops":"not-an-array"}]"""
+        legacy.edit().putString("trips", malformed).commit()
+
+        val failed = LocalTripStore(context)
+        try {
+            failed.loadTrips()
+            throw AssertionError("A present non-array legacy stops value must abort migration")
+        } catch (_: IllegalArgumentException) {
+            // Legacy migration must fail closed instead of silently dropping the stops.
+        } finally {
+            failed.close()
+        }
+
+        assertEquals(malformed, legacy.getString("trips", null))
+        legacy.edit().putString(
+            "trips",
+            """[{"id":71,"name":"Legacy trip","destination":"Kazan","stops":["Station"]}]"""
+        ).commit()
+
+        val retried = LocalTripStore(context)
+        try {
+            assertEquals(listOf("Station"), retried.loadTrips().single().itineraryStops)
+        } finally {
+            retried.close()
+        }
+        assertFalse(legacy.contains("trips"))
+    }
+
+    @Test
     fun newInstallationDoesNotClaimThatAnEmptyPackingListWasSaved() {
         assertFalse(store.hasSavedPackingList())
         assertTrue(store.loadPacking().isEmpty())
