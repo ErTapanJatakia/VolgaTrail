@@ -899,4 +899,75 @@ class LocalTripStoreTest {
         }
     }
 
-}
+
+
+    @Test
+    fun deletingTripCascadesEveryOwnedRecordButDetachesExpensesAndPreservesOtherTrips() {
+        store.saveTrips(listOf(
+            Trip(1201L, "Trip to remove", "Kazan", "", "", ""),
+            Trip(1202L, "Trip to keep", "Sochi", "", "", "")
+        ))
+        store.saveExpenses(listOf(
+            Expense(1210L, "Linked expense", 500.0, 1201L),
+            Expense(1211L, "Independent expense", 250.0, null),
+            Expense(1212L, "Other trip expense", 700.0, 1202L)
+        ))
+        store.saveItinerary(1201L, listOf(ItineraryEvent(1220L, 1201L, "Museum", "2027-08-01")))
+        store.saveTravelSegments(1201L, listOf(
+            TravelSegment(1221L, 1201L, TravelSegmentType.TRAIN, origin = "Moscow", destination = "Kazan")
+        ))
+        store.saveAccommodations(1201L, listOf(Accommodation(1222L, 1201L, "Hotel", "Centre")))
+        store.saveTravelDocuments(1201L, listOf(TravelDocument(1223L, 1201L, "Ticket")))
+        store.saveEmergencyContacts(1201L, listOf(EmergencyContact(1224L, 1201L, "Host", phone = "+79990000000")))
+        store.saveTripBudget(TripBudget(1225L, 1201L, "RUB", 5000.0))
+
+        store.saveTrips(listOf(Trip(1202L, "Trip to keep", "Sochi", "", "", "")))
+
+        assertEquals(listOf(1202L), store.loadTrips().map { it.id })
+        assertEquals(listOf(Expense(1210L, "Linked expense", 500.0, null),
+            Expense(1211L, "Independent expense", 250.0, null),
+            Expense(1212L, "Other trip expense", 700.0, 1202L)), store.loadExpenses())
+        assertTrue(store.loadItinerary(1201L).isEmpty())
+        assertTrue(store.loadTravelSegments(1201L).isEmpty())
+        assertTrue(store.loadAccommodations(1201L).isEmpty())
+        assertTrue(store.loadTravelDocuments(1201L).isEmpty())
+        assertTrue(store.loadEmergencyContacts(1201L).isEmpty())
+        assertEquals(null, store.loadTripBudget(1201L))
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+
+    @Test
+    fun failedDatabaseWriteDuringBackupRestoreRollsBackTheEntireReplacement() {
+        val trip = Trip(1301L, "Existing trip", "Kazan", "", "", "Keep this")
+        val expense = Expense(1302L, "Existing expense", 900.0, 1301L)
+        val event = ItineraryEvent(1303L, 1301L, "Existing event", "2027-09-01")
+        store.saveTrips(listOf(trip))
+        store.saveExpenses(listOf(expense))
+        store.saveItinerary(1301L, listOf(event))
+        store.savePacking(listOf(PackingItem(1304L, "Passport", true)))
+
+        val backup = java.io.ByteArrayOutputStream().also(store::exportTo).toByteArray()
+        val db = context.openOrCreateDatabase("volgatrail.db", Context.MODE_PRIVATE, null)
+        try {
+            db.execSQL(
+                """CREATE TRIGGER fail_restore_event BEFORE INSERT ON itinerary_events
+                   BEGIN SELECT RAISE(ABORT, 'simulated storage failure'); END"""
+            )
+        } finally {
+            db.close()
+        }
+
+        try {
+            store.importFrom(java.io.ByteArrayInputStream(backup))
+            throw AssertionError("A database write failure must abort backup replacement")
+        } catch (_: android.database.sqlite.SQLiteException) {
+            // Expected: the transaction must roll back earlier deletes and inserts too.
+        }
+
+        assertEquals(listOf(trip), store.loadTrips())
+        assertEquals(listOf(expense), store.loadExpenses())
+        assertEquals(listOf(event), store.loadItinerary(1301L))
+        assertEquals(listOf(PackingItem(1304L, "Passport", true)), store.loadPacking())
+        assertTrue(store.verifyDatabaseIntegrity().isHealthy)
+    }
+\n}\n
