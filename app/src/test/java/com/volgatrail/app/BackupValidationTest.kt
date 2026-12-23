@@ -259,6 +259,25 @@ class BackupValidationTest {
     }
 
     @Test
+    fun requiredAndOptionalBackupTextFieldsRejectNonStringValues() {
+        assertRejectedWithoutReplacement(
+            backup(trips = """[{"id":2,"name":7,"destination":"Kazan","itineraryStops":[]}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(expenses = """[{"id":3,"title":false,"amount":1200.0}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(segments = """[{"id":6,"tripId":2,"type":"TRAIN","origin":"Moscow","destination":"Kazan","provider":9}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(trips = """[{"id":2,"name":"Incoming","destination":"Kazan","notes":null,"itineraryStops":[]}]""")
+        )
+        assertRejectedWithoutReplacement(
+            backup(trips = """[{"id":2,"name":"Incoming","destination":"Kazan","itineraryStops":["Kremlin",7]}]""")
+        )
+    }
+
+    @Test
     fun malformedOptionalCollectionsAndPreferencesAreRejectedWithoutReplacement() {
         listOf("itineraryEvents", "travelSegments", "accommodations", "travelDocuments", "emergencyContacts", "tripBudgets").forEach { key ->
             val malformed = backup().replace("\"$key\":[]", "\"$key\":{}")
