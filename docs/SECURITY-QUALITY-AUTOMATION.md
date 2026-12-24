@@ -5,9 +5,9 @@
 | Control | Tool | Scope | Initial enforcement |
 |---|---|---|---|
 | Kotlin static analysis | Detekt 1.23.8 | Android Kotlin source and tests | Report-only baseline; findings uploaded as SARIF |
-| APK software inventory | Anchore Syft | Resolved debug runtime classpath (Gradle artifacts) | Required non-empty CycloneDX inventory |
-| APK vulnerability scan | Anchore Grype | Syft CycloneDX SBOM | Report-only; SARIF uploaded to GitHub code scanning |
-| APK vulnerability scan | Google OSV-Scanner | Same CycloneDX SBOM | Findings uploaded to GitHub code scanning; scanner errors fail CI |
+| Dependency inventory | Anchore Syft | Resolved debug runtime classpath (Gradle artifacts) | Required non-empty CycloneDX inventory |
+| Dependency vulnerability scan | Anchore Grype | Syft CycloneDX SBOM | Report-only; SARIF uploaded to GitHub code scanning |
+| Dependency vulnerability scan | Google OSV-Scanner | Same CycloneDX SBOM | Findings uploaded to GitHub code scanning; scanner errors fail CI |
 | Android application static assessment | MobSF | Built debug APK | Report artifact; no score-based merge gate yet |
 | Unit-test coverage | Android Gradle Plugin JaCoCo | Debug JVM/Robolectric tests | Baseline only; no percentage threshold yet |
 
