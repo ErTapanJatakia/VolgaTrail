@@ -4,6 +4,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -86,6 +88,9 @@ fun TripsScreen(
             ) {
                 Text(
                     text = AppStrings.tripsCountLabel(state.trips.size, english),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -393,47 +398,74 @@ private fun TripCard(
         Spacer(Modifier.height(12.dp))
         HairlineDivider()
         Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        TripCardActionRow(
+            tripId = trip.id,
+            english = english,
+            onEdit = onEdit,
+            onAddExpense = onAddExpense,
+            onDelete = onDelete
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TripCardActionRow(
+    tripId: Long,
+    english: Boolean,
+    onEdit: () -> Unit,
+    onAddExpense: () -> Unit,
+    onDelete: () -> Unit
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Row {
-                TextButton(
-                    onClick = onEdit,
-                    modifier = Modifier.testTag("trip_edit_${trip.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.size(4.dp))
-                    Text(tr(english, "Изменить", "Edit"))
-                }
-                TextButton(
-                    onClick = onAddExpense,
-                    modifier = Modifier.testTag("trip_add_expense_${trip.id}")
-                ) {
-                    Text(tr(english, "+ Расход", "+ Expense"))
-                }
-            }
             TextButton(
-                onClick = onDelete,
-                modifier = Modifier.testTag("trip_delete_${trip.id}")
+                onClick = onEdit,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("trip_edit_$tripId")
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.DeleteOutline,
+                    imageVector = Icons.Outlined.Edit,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.error
+                    modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.size(4.dp))
-                Text(
-                    text = tr(english, "Удалить", "Delete"),
-                    color = MaterialTheme.colorScheme.error
-                )
+                Text(tr(english, "Изменить", "Edit"))
             }
+            TextButton(
+                onClick = onAddExpense,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("trip_add_expense_$tripId")
+            ) {
+                Text(tr(english, "+ Расход", "+ Expense"))
+            }
+        }
+        TextButton(
+            onClick = onDelete,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("trip_delete_$tripId")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.DeleteOutline,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.error
+            )
+            Spacer(Modifier.size(4.dp))
+            Text(
+                text = tr(english, "Удалить", "Delete"),
+                color = MaterialTheme.colorScheme.error
+            )
         }
     }
 }

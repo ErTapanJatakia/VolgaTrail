@@ -7,6 +7,9 @@ on:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
+      - "gradle/**"
+      - "gradlew"
+      - "scripts/**"
       - ".github/workflows/android-ci.yml"
   push:
     branches: [main]
@@ -14,6 +17,10 @@ on:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
+      - "gradle/**"
+      - "gradlew"
+      - "scripts/**"
+      - ".github/workflows/android-ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,28 +32,65 @@ concurrency:
 
 jobs:
   verify:
-    name: Test and assemble Android debug APK
+    name: Compile, test, verify offline boundary, and assemble debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation-action@v3
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
-      - name: Set up Gradle
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 cmdline-tools;latest
+
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Run unit tests
-        run: gradle test
+
+      - name: Compile debug and release Kotlin
+        run: gradle --no-daemon :app:compileDebugKotlin :app:compileReleaseKotlin
+
+      - name: Run debug unit and Robolectric tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Run release unit and Robolectric tests
+        run: gradle --no-daemon :app:testReleaseUnitTest
+
       - name: Assemble debug APK
-        run: gradle assembleDebug
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify offline boundary and APK metadata
+        run: |
+          chmod +x scripts/verify_offline_and_metadata.sh
+          ./scripts/verify_offline_and_metadata.sh debug app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Summarize unit test counts
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for variant in ("testDebugUnitTest", "testReleaseUnitTest"):
+              files = sorted(glob.glob(f"app/build/test-results/{variant}/TEST-*.xml"))
+              tests = failures = errors = skipped = 0
+              for path in files:
+                  root = ET.parse(path).getroot()
+                  tests += int(root.attrib.get("tests", 0))
+                  failures += int(root.attrib.get("failures", 0))
+                  errors += int(root.attrib.get("errors", 0))
+                  skipped += int(root.attrib.get("skipped", 0))
+              print(f"{variant}: suites={len(files)}, tests={tests}, failures={failures}, errors={errors}, skipped={skipped}")
+          PY
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -54,3 +98,14 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload test reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VolgaTrail-test-reports-${{ github.run_id }}
+          path: |
+            app/build/test-results/
+            app/build/reports/tests/
+          if-no-files-found: warn
+          retention-days: 14

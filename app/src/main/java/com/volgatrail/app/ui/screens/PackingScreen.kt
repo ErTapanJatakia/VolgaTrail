@@ -98,7 +98,7 @@ fun PackingScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = tr(english, "Сборы в дорогу", "Packing progress"),
                             style = MaterialTheme.typography.titleLarge,

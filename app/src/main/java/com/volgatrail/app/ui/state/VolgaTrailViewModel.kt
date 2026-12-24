@@ -236,16 +236,17 @@ class VolgaTrailViewModel(
 
     fun openExpensesForTrip(tripId: Long) {
         val state = _uiState.value
-        val detail = if (state.trips.any { it.id == tripId } && state.tripDetail?.tripId != tripId) {
-            runCatching { loadDetailForTrip(tripId) }.getOrNull()
-        } else {
-            state.tripDetail
-        }
+        val detail = state.tripDetail?.takeIf { it.tripId == tripId }
+            ?: if (state.trips.any { it.id == tripId }) {
+                runCatching { loadDetailForTrip(tripId) }.getOrNull()
+            } else {
+                null
+            }
         _uiState.update {
             it.copy(
                 expenseTripFilterId = tripId,
                 selectedTripId = if (detail?.tripId == tripId) tripId else it.selectedTripId,
-                tripDetail = detail ?: it.tripDetail,
+                tripDetail = detail,
                 currentDestination = AppDestination.EXPENSES,
                 previousPrimaryDestination = AppDestination.EXPENSES,
                 selectedTripModule = null
@@ -478,7 +479,7 @@ class VolgaTrailViewModel(
     fun saveItineraryEvent(event: ItineraryEvent): String? {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return "No trip selected"
-        val current = state.tripDetail?.events.orEmpty()
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.events ?: store.loadItinerary(tripId)
         val id = if (event.id > 0L) event.id else nextRecordId("itinerary_events", current.map { it.id })
         val normalized = event.copy(id = id, tripId = tripId)
         normalized.validationError()?.let { return it }
@@ -501,7 +502,8 @@ class VolgaTrailViewModel(
     fun deleteItineraryEvent(eventId: Long) {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return
-        val updated = state.tripDetail?.events.orEmpty().filterNot { it.id == eventId }
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.events ?: store.loadItinerary(tripId)
+        val updated = current.filterNot { it.id == eventId }
         runCatching {
             store.saveItinerary(tripId, updated)
             refreshTripDetailAndCounts(tripId)
@@ -515,7 +517,7 @@ class VolgaTrailViewModel(
     fun saveTravelSegment(segment: TravelSegment): String? {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return "No trip selected"
-        val current = state.tripDetail?.segments.orEmpty()
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.segments ?: store.loadTravelSegments(tripId)
         val id = if (segment.id > 0L) segment.id else nextRecordId("travel_segments", current.map { it.id })
         val normalized = segment.copy(id = id, tripId = tripId)
         normalized.validationError()?.let { return it }
@@ -538,7 +540,8 @@ class VolgaTrailViewModel(
     fun deleteTravelSegment(segmentId: Long) {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return
-        val updated = state.tripDetail?.segments.orEmpty().filterNot { it.id == segmentId }
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.segments ?: store.loadTravelSegments(tripId)
+        val updated = current.filterNot { it.id == segmentId }
         runCatching {
             store.saveTravelSegments(tripId, updated)
             refreshTripDetailAndCounts(tripId)
@@ -552,7 +555,7 @@ class VolgaTrailViewModel(
     fun saveAccommodation(stay: Accommodation): String? {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return "No trip selected"
-        val current = state.tripDetail?.accommodations.orEmpty()
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.accommodations ?: store.loadAccommodations(tripId)
         val id = if (stay.id > 0L) stay.id else nextRecordId("accommodations", current.map { it.id })
         val normalized = stay.copy(id = id, tripId = tripId)
         normalized.validationError()?.let { return it }
@@ -575,7 +578,8 @@ class VolgaTrailViewModel(
     fun deleteAccommodation(stayId: Long) {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return
-        val updated = state.tripDetail?.accommodations.orEmpty().filterNot { it.id == stayId }
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.accommodations ?: store.loadAccommodations(tripId)
+        val updated = current.filterNot { it.id == stayId }
         runCatching {
             store.saveAccommodations(tripId, updated)
             refreshTripDetailAndCounts(tripId)
@@ -589,7 +593,7 @@ class VolgaTrailViewModel(
     fun saveTravelDocument(doc: TravelDocument): String? {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return "No trip selected"
-        val current = state.tripDetail?.documents.orEmpty()
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.documents ?: store.loadTravelDocuments(tripId)
         val id = if (doc.id > 0L) doc.id else nextRecordId("travel_documents", current.map { it.id })
         val normalized = doc.copy(id = id, tripId = tripId)
         normalized.validationError()?.let { return it }
@@ -612,7 +616,8 @@ class VolgaTrailViewModel(
     fun deleteTravelDocument(docId: Long) {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return
-        val updated = state.tripDetail?.documents.orEmpty().filterNot { it.id == docId }
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.documents ?: store.loadTravelDocuments(tripId)
+        val updated = current.filterNot { it.id == docId }
         runCatching {
             store.saveTravelDocuments(tripId, updated)
             refreshTripDetailAndCounts(tripId)
@@ -626,7 +631,7 @@ class VolgaTrailViewModel(
     fun saveEmergencyContact(contact: EmergencyContact): String? {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return "No trip selected"
-        val current = state.tripDetail?.contacts.orEmpty()
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.contacts ?: store.loadEmergencyContacts(tripId)
         val id = if (contact.id > 0L) contact.id else nextRecordId("emergency_contacts", current.map { it.id })
         val normalized = contact.copy(id = id, tripId = tripId)
         normalized.validationError()?.let { return it }
@@ -649,7 +654,8 @@ class VolgaTrailViewModel(
     fun deleteEmergencyContact(contactId: Long) {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return
-        val updated = state.tripDetail?.contacts.orEmpty().filterNot { it.id == contactId }
+        val current = state.tripDetail?.takeIf { it.tripId == tripId }?.contacts ?: store.loadEmergencyContacts(tripId)
+        val updated = current.filterNot { it.id == contactId }
         runCatching {
             store.saveEmergencyContacts(tripId, updated)
             refreshTripDetailAndCounts(tripId)
@@ -663,7 +669,8 @@ class VolgaTrailViewModel(
     fun saveTripBudget(currencyCode: String, plannedAmount: Double): String? {
         val state = _uiState.value
         val tripId = state.selectedTripId ?: return "No trip selected"
-        val existingId = state.tripDetail?.budget?.id
+        val existingId = state.tripDetail?.takeIf { it.tripId == tripId }?.budget?.id
+            ?: store.loadTripBudget(tripId)?.id
         val id = existingId ?: nextRecordId("trip_budgets")
         val budget = TripBudget(
             id = id,

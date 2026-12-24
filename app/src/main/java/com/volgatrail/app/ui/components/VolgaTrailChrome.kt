@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -117,12 +118,19 @@ fun VolgaTrailTopBar(
     titleOverride: String? = null,
     subtitleOverride: String? = null
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val expandedHeight = if (fontScale > 1.3f) {
+        (64f * (1f + (fontScale - 1.3f) * 0.7f)).dp
+    } else {
+        TopAppBarDefaults.TopAppBarExpandedHeight
+    }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp
     ) {
         Column {
             TopAppBar(
+                expandedHeight = expandedHeight,
                 windowInsets = windowInsets,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,

@@ -132,6 +132,10 @@ class IntegrationAuditTest {
             assertEquals(tripB.id, vm.uiState.value.expenseTripFilterId)
             assertEquals(tripB.id, vm.uiState.value.tripDetail?.tripId)
             assertEquals(70000.0, vm.uiState.value.tripDetail?.budget?.plannedAmount ?: 0.0, 0.001)
+
+            // Verify opening expenses for a non-existent trip ID never exposes another trip's detail.
+            vm.openExpensesForTrip(999999L)
+            assertNull(vm.uiState.value.tripDetail)
             assertTrue(store.verifyDatabaseIntegrity().isHealthy)
         } finally {
             store.close()

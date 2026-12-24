@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -164,12 +165,14 @@ fun AppearanceScreen(
         }
     }
 
+    val fontScale = LocalDensity.current.fontScale
+
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter
     ) {
         val isWide = maxWidth >= 820.dp
-        val themeColumns = if (maxWidth < 360.dp) 1 else 2
+        val themeColumns = if (maxWidth < 360.dp || (maxWidth < 600.dp && fontScale >= 1.6f)) 1 else 2
 
         Column(
             modifier = Modifier
@@ -203,7 +206,7 @@ fun AppearanceScreen(
                         ) {
                             Text(
                                 text = mode.label(english),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -321,7 +324,7 @@ fun AppearanceScreen(
                             Spacer(Modifier.size(6.dp))
                             Text(
                                 tr(english, "С паролем", "Encrypted"),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -341,7 +344,7 @@ fun AppearanceScreen(
                             Spacer(Modifier.size(6.dp))
                             Text(
                                 tr(english, "JSON", "JSON"),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -378,7 +381,7 @@ fun AppearanceScreen(
                             Spacer(Modifier.size(6.dp))
                             Text(
                                 tr(english, "С паролем", "Encrypted"),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -399,7 +402,7 @@ fun AppearanceScreen(
                             Spacer(Modifier.size(6.dp))
                             Text(
                                 tr(english, "JSON", "JSON"),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -661,7 +664,7 @@ private fun LanguageOptionCard(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

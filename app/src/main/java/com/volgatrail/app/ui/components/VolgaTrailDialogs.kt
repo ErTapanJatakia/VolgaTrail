@@ -97,7 +97,8 @@ fun TripEditorDialog(
                         .fillMaxWidth()
                         .testTag("trip_name_input"),
                     label = { Text(tr(english, "Название", "Trip name")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = destination,
@@ -106,7 +107,8 @@ fun TripEditorDialog(
                         .fillMaxWidth()
                         .testTag("trip_destination_input"),
                     label = { Text(tr(english, "Город или регион", "City or region")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = start,
@@ -116,7 +118,8 @@ fun TripEditorDialog(
                         .testTag("trip_start_date_input"),
                     label = { Text(tr(english, "Начало (ГГГГ-ММ-ДД)", "Start date (YYYY-MM-DD)")) },
                     placeholder = { Text("2027-06-01") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = end,
@@ -126,7 +129,8 @@ fun TripEditorDialog(
                         .testTag("trip_end_date_input"),
                     label = { Text(tr(english, "Окончание (ГГГГ-ММ-ДД)", "End date (YYYY-MM-DD)")) },
                     placeholder = { Text("2027-06-05") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = notes,
@@ -268,7 +272,8 @@ fun ExpenseEditorDialog(
                         .fillMaxWidth()
                         .testTag("expense_title_input"),
                     label = { Text(tr(english, "Описание", "Description")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = amount,
@@ -278,7 +283,10 @@ fun ExpenseEditorDialog(
                         .testTag("expense_amount_input"),
                     label = { Text(tr(english, "Сумма в рублях (₽)", "Amount in RUB (₽)")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    )
                 )
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(

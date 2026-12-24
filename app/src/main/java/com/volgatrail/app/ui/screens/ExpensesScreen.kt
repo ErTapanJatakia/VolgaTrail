@@ -126,7 +126,7 @@ fun ExpensesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = if (filteredTrip != null) {
                                 tr(english, "Расходы по поездке", "Trip expenses")

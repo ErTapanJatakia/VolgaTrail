@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -91,7 +92,8 @@ fun ItineraryEventDialog(
                         .fillMaxWidth()
                         .testTag("event_title_input"),
                     label = { Text(tr(english, "Название *", "Title *")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = date,
@@ -101,7 +103,8 @@ fun ItineraryEventDialog(
                         .testTag("event_date_input"),
                     label = { Text(tr(english, "Дата * (ГГГГ-ММ-ДД)", "Date * (YYYY-MM-DD)")) },
                     placeholder = { Text("2027-06-01") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = startTime,
@@ -111,7 +114,8 @@ fun ItineraryEventDialog(
                         .testTag("event_start_input"),
                     label = { Text(tr(english, "Начало (ЧЧ:ММ)", "Start time (HH:mm)")) },
                     placeholder = { Text("10:00") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = endTime,
@@ -121,7 +125,8 @@ fun ItineraryEventDialog(
                         .testTag("event_end_input"),
                     label = { Text(tr(english, "Конец (ЧЧ:ММ)", "End time (HH:mm)")) },
                     placeholder = { Text("12:00") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = location,
@@ -130,7 +135,8 @@ fun ItineraryEventDialog(
                         .fillMaxWidth()
                         .testTag("event_location_input"),
                     label = { Text(tr(english, "Место", "Location")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = notes,
@@ -246,21 +252,24 @@ fun TravelSegmentDialog(
                     onValueChange = { origin = it; error = null },
                     modifier = Modifier.fillMaxWidth().testTag("segment_origin_input"),
                     label = { Text(tr(english, "Откуда *", "Origin *")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = destination,
                     onValueChange = { destination = it; error = null },
                     modifier = Modifier.fillMaxWidth().testTag("segment_destination_input"),
                     label = { Text(tr(english, "Куда *", "Destination *")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = provider,
                     onValueChange = { provider = it },
                     modifier = Modifier.fillMaxWidth().testTag("segment_provider_input"),
                     label = { Text(tr(english, "Перевозчик", "Provider")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = departureAt,
@@ -270,7 +279,8 @@ fun TravelSegmentDialog(
                         Text(tr(english, "Отправление (ГГГГ-ММ-ДДTЧЧ:ММ)", "Departure (YYYY-MM-DDTHH:mm)"))
                     },
                     placeholder = { Text("2027-06-01T08:30") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = arrivalAt,
@@ -280,14 +290,16 @@ fun TravelSegmentDialog(
                         Text(tr(english, "Прибытие (ГГГГ-ММ-ДДTЧЧ:ММ)", "Arrival (YYYY-MM-DDTHH:mm)"))
                     },
                     placeholder = { Text("2027-06-01T12:15") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = bookingRef,
                     onValueChange = { bookingRef = it },
                     modifier = Modifier.fillMaxWidth().testTag("segment_booking_input"),
                     label = { Text(tr(english, "Номер брони", "Booking ref")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = notes,
@@ -383,14 +395,16 @@ fun AccommodationDialog(
                     onValueChange = { name = it; error = null },
                     modifier = Modifier.fillMaxWidth().testTag("stay_name_input"),
                     label = { Text(tr(english, "Название *", "Name *")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = address,
                     onValueChange = { address = it },
                     modifier = Modifier.fillMaxWidth().testTag("stay_address_input"),
                     label = { Text(tr(english, "Адрес", "Address")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = checkIn,
@@ -398,7 +412,8 @@ fun AccommodationDialog(
                     modifier = Modifier.fillMaxWidth().testTag("stay_checkin_input"),
                     label = { Text(tr(english, "Заезд (ГГГГ-ММ-ДД)", "Check-in (YYYY-MM-DD)")) },
                     placeholder = { Text("2027-06-01") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = checkOut,
@@ -407,6 +422,7 @@ fun AccommodationDialog(
                     label = { Text(tr(english, "Выезд (ГГГГ-ММ-ДД)", "Check-out (YYYY-MM-DD)")) },
                     placeholder = { Text("2027-06-04") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     supportingText = previewNights?.let { nights ->
                         {
                             Text(
@@ -424,7 +440,8 @@ fun AccommodationDialog(
                     onValueChange = { confirmation = it },
                     modifier = Modifier.fillMaxWidth().testTag("stay_confirmation_input"),
                     label = { Text(tr(english, "Код брони", "Confirmation code")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = phone,
@@ -432,7 +449,10 @@ fun AccommodationDialog(
                     modifier = Modifier.fillMaxWidth().testTag("stay_phone_input"),
                     label = { Text(tr(english, "Телефон", "Phone")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Phone,
+                        imeAction = ImeAction.Next
+                    )
                 )
                 OutlinedTextField(
                     value = notes,
@@ -529,21 +549,24 @@ fun DocumentDialog(
                     onValueChange = { title = it; error = null },
                     modifier = Modifier.fillMaxWidth().testTag("doc_title_input"),
                     label = { Text(tr(english, "Название *", "Title *")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = docType,
                     onValueChange = { docType = it },
                     modifier = Modifier.fillMaxWidth().testTag("doc_type_input"),
                     label = { Text(tr(english, "Тип (билет, полис...)", "Type (ticket, pass...)")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = issuer,
                     onValueChange = { issuer = it },
                     modifier = Modifier.fillMaxWidth().testTag("doc_issuer_input"),
                     label = { Text(tr(english, "Кем выдан", "Issuer")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = expiry,
@@ -551,7 +574,8 @@ fun DocumentDialog(
                     modifier = Modifier.fillMaxWidth().testTag("doc_expiry_input"),
                     label = { Text(tr(english, "Срок действия (ГГГГ-ММ-ДД)", "Expiry date (YYYY-MM-DD)")) },
                     placeholder = { Text("2028-12-31") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = notes,
@@ -636,7 +660,8 @@ fun EmergencyContactDialog(
                     onValueChange = { name = it; error = null },
                     modifier = Modifier.fillMaxWidth().testTag("contact_name_input"),
                     label = { Text(tr(english, "Имя *", "Name *")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = phone,
@@ -644,14 +669,18 @@ fun EmergencyContactDialog(
                     modifier = Modifier.fillMaxWidth().testTag("contact_phone_input"),
                     label = { Text(tr(english, "Телефон *", "Phone *")) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Phone,
+                        imeAction = ImeAction.Next
+                    )
                 )
                 OutlinedTextField(
                     value = relationship,
                     onValueChange = { relationship = it },
                     modifier = Modifier.fillMaxWidth().testTag("contact_relationship_input"),
                     label = { Text(tr(english, "Кто это (гид, хозяин...)", "Relationship")) },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = notes,
@@ -742,7 +771,8 @@ fun BudgetDialog(
                     modifier = Modifier.fillMaxWidth().testTag("budget_currency_input"),
                     label = { Text(tr(english, "Валюта (ISO 4217)", "Currency (ISO 4217)")) },
                     placeholder = { Text("RUB") },
-                    singleLine = true
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                 )
                 OutlinedTextField(
                     value = amount,
@@ -751,7 +781,10 @@ fun BudgetDialog(
                     label = { Text(tr(english, "Плановая сумма", "Planned amount")) },
                     placeholder = { Text("50000") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done
+                    )
                 )
                 error?.let {
                     Text(
@@ -830,6 +863,10 @@ private fun localizeModuleError(raw: String?, english: Boolean): String? {
             "Укажите имя и телефон контакта"
         raw.contains("Currency code must be", ignoreCase = true) ->
             "Укажите корректный трёхбуквенный код валюты ISO 4217 (например, RUB)"
+        raw.contains("No trip selected", ignoreCase = true) ->
+            "Поездка не выбрана"
+        raw.contains("does not exist", ignoreCase = true) ->
+            "Выбранная поездка не найдена"
         raw.contains("Planned budget must be positive", ignoreCase = true) ->
             "Плановая сумма бюджета должна быть положительным числом"
         else -> raw

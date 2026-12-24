@@ -1,0 +1,26 @@
+# Gradle caches and local outputs
+.gradle/
+.build-outputs/
+**/build/
+capture/
+
+# Local environment and secrets
+local.properties
+.env
+.env.local
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Compiled binaries and signing keys (preserve repository debug.keystore and debug.keystore.base64)
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.jks
+*.keystore
+!debug.keystore
