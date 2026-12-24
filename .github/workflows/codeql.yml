@@ -31,8 +31,14 @@ jobs:
         uses: github/codeql-action/init@v3
         with:
           languages: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
           queries: security-extended
+
+      # Compile the debug Kotlin variant only. Avoid release packaging, which
+      # intentionally requires the private production keystore and is not
+      # necessary for CodeQL source extraction.
+      - name: Build Kotlin sources for CodeQL
+        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin
 
       - name: Analyze
         uses: github/codeql-action/analyze@v3
