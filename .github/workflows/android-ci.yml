@@ -74,20 +74,21 @@ jobs:
 
           report = Path("app/build/reports/coverage/test/debug/report.xml")
           if not report.is_file():
-              print("JaCoCo XML report not found; coverage summary unavailable.")
-              raise SystemExit(0)
+              raise SystemExit("Required JaCoCo XML report is missing.")
 
           root = ET.parse(report).getroot()
           counters = {node.attrib.get("type"): node.attrib for node in root.findall("counter")}
           line = counters.get("LINE")
           if not line:
-              print("JaCoCo report contains no LINE counter; coverage summary unavailable.")
-              raise SystemExit(0)
+              raise SystemExit("Required JaCoCo LINE counter is missing.")
 
           covered = int(line.get("covered", "0"))
           missed = int(line.get("missed", "0"))
           total = covered + missed
-          percent = (covered / total * 100.0) if total else 0.0
+          if total == 0:
+              raise SystemExit("JaCoCo report contains no executable lines.")
+
+          percent = covered / total * 100.0
           summary = (
               "## JaCoCo unit-test coverage\n\n"
               f"- Executable lines covered: **{covered:,} / {total:,}**\n"
