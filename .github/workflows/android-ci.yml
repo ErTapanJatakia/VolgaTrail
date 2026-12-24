@@ -164,8 +164,8 @@ jobs:
         shell: bash
         run: |
           set +e
-          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src ghcr.io/google/osv-scanner:v2.8.1 \\
-            scan source -L /src/app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json --format sarif \\
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src ghcr.io/google/osv-scanner:v2.8.1 \
+            scan source -L /src/app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json --format sarif \
             > app/build/reports/sbom/osv-scanner.sarif
           status=$?
           set -e
@@ -187,13 +187,13 @@ jobs:
         run: |
           set -euo pipefail
           export MOBSF_API_KEY="$(openssl rand -hex 32)"
-          docker run -d --name volgatrail-mobsf -p 8000:8000 \\
-            -e MOBSF_API_KEY="$MOBSF_API_KEY" -e MOBSF_API_ONLY=1 \\
+          docker run -d --name volgatrail-mobsf -p 8000:8000 \
+            -e MOBSF_API_KEY="$MOBSF_API_KEY" -e MOBSF_API_ONLY=1 \
             opensecurity/mobile-security-framework-mobsf:latest
           ready=0
           for attempt in $(seq 1 90); do
-            if curl --silent --show-error --fail \\
-              -H "Authorization: $MOBSF_API_KEY" \\
+            if curl --silent --show-error --fail \
+              -H "Authorization: $MOBSF_API_KEY" \
               "http://127.0.0.1:8000/api/v1/scans?page=1" >/dev/null; then
               ready=1
               break
@@ -206,24 +206,24 @@ jobs:
             exit 1
           fi
           mkdir -p app/build/reports/mobsf
-          upload="$(curl --silent --show-error --fail -X POST \\
-            -H "Authorization: $MOBSF_API_KEY" \\
-            -F "file=@app/build/outputs/apk/debug/app-debug.apk" \\
+          upload="$(curl --silent --show-error --fail -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -F "file=@app/build/outputs/apk/debug/app-debug.apk" \
             http://127.0.0.1:8000/api/v1/upload)"
           hash="$(printf '%s' "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("hash", ""))')"
           if [ -z "$hash" ]; then
             echo "MobSF upload did not return a scan hash: $upload"
             exit 1
           fi
-          curl --silent --show-error --fail --max-time 900 -X POST \\
-            -H "Authorization: $MOBSF_API_KEY" \\
-            -d "hash=$hash&re_scan=0" \\
-            http://127.0.0.1:8000/api/v1/scan \\
+          curl --silent --show-error --fail --max-time 900 -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -d "hash=$hash&re_scan=0" \
+            http://127.0.0.1:8000/api/v1/scan \
             > app/build/reports/mobsf/scan-response.json
-          curl --silent --show-error --fail --max-time 120 -X POST \\
-            -H "Authorization: $MOBSF_API_KEY" \\
-            -d "hash=$hash" \\
-            http://127.0.0.1:8000/api/v1/report_json \\
+          curl --silent --show-error --fail --max-time 120 -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -d "hash=$hash" \
+            http://127.0.0.1:8000/api/v1/report_json \
             > app/build/reports/mobsf/report.json
           python3 -m json.tool app/build/reports/mobsf/report.json > /dev/null
           python3 - <<'PY'
