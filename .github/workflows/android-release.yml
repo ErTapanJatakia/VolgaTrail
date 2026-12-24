@@ -105,7 +105,7 @@ jobs:
           rm -f release-verification-signature.txt
 
       - name: Upload signed release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VolgaTrail-release-${{ github.ref_name }}
           path: app/build/outputs/apk/release/app-release.apk
@@ -114,7 +114,7 @@ jobs:
 
       - name: Upload release verification metadata
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VolgaTrail-release-verification-${{ github.ref_name }}
           path: release-verification/

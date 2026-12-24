@@ -87,7 +87,7 @@ jobs:
           PY
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VolgaTrail-debug
           path: app/build/outputs/apk/debug/app-debug.apk
@@ -96,7 +96,7 @@ jobs:
 
       - name: Upload test reports, lint and diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VolgaTrail-quality-reports-${{ github.run_id }}
           path: |
