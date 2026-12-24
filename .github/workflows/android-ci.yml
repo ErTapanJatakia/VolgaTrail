@@ -3,37 +3,22 @@ name: VolgaTrail Android CI
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "app/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - "gradle/**"
-      - "gradlew"
-      - "scripts/**"
-      - ".github/workflows/android-ci.yml"
   push:
     branches: [main]
-    paths:
-      - "app/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - "gradle/**"
-      - "gradlew"
-      - "scripts/**"
-      - ".github/workflows/android-ci.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: volgatrail-android-${{ github.ref }}
+  group: volgatrail-android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    name: Compile, test, verify offline boundary, and assemble debug APK
+    name: Build, test, lint, offline-boundary and metadata verification
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -46,28 +31,27 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0 cmdline-tools;latest
 
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
       - name: Compile debug and release Kotlin
-        run: gradle --no-daemon :app:compileDebugKotlin :app:compileReleaseKotlin
+        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:compileReleaseKotlin
+
+      - name: Run Android Lint
+        run: ./gradlew --no-daemon --stacktrace :app:lintDebug
 
       - name: Run debug unit and Robolectric tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
       - name: Run release unit and Robolectric tests
-        run: gradle --no-daemon :app:testReleaseUnitTest
+        run: ./gradlew --no-daemon --stacktrace :app:testReleaseUnitTest
 
       - name: Assemble debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
       - name: Verify offline boundary and APK metadata
         run: |
@@ -99,13 +83,15 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload test reports and diagnostics
+      - name: Upload test reports, lint and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: VolgaTrail-test-reports-${{ github.run_id }}
+          name: VolgaTrail-quality-reports-${{ github.run_id }}
           path: |
             app/build/test-results/
             app/build/reports/tests/
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
           if-no-files-found: warn
           retention-days: 14
