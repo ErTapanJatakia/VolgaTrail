@@ -79,3 +79,11 @@ detekt {
         txt.required.set(false)
     }
 }
+
+
+// Resolve the complete debug runtime classpath into a workspace directory so
+// Syft/Grype/OSV can inventory Maven artifacts rather than guessing from DEX.
+val copyDebugRuntimeDependencies by tasks.registering(Copy::class) {
+    from(configurations.getByName("debugRuntimeClasspath"))
+    into(layout.buildDirectory.dir("dependency-inventory/debugRuntimeClasspath"))
+}
