@@ -38,6 +38,17 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0 cmdline-tools;latest
 
+      # Reassert JDK 17 after Android SDK setup so Gradle/Kotlin never inherit
+      # a newer runner default that this project's Kotlin compiler cannot parse.
+      - name: Reassert JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify Java runtime
+        run: java -version
+
       - name: Compile debug and release Kotlin
         run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:compileReleaseKotlin
 
