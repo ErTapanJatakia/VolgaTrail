@@ -114,12 +114,18 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Generate CycloneDX SBOM for debug APK
+      - name: Resolve debug runtime dependencies for SBOM
+        run: ./gradlew --no-daemon --stacktrace :app:copyDebugRuntimeDependencies
+
+      - name: Prepare security report directories
+        run: mkdir -p app/build/reports/sbom app/build/reports/grype app/build/reports/mobsf
+
+      - name: Generate CycloneDX SBOM for debug runtime dependencies
         uses: anchore/sbom-action@v0
         with:
-          file: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/dependency-inventory/debugRuntimeClasspath
           format: cyclonedx-json
-          output-file: app/build/reports/sbom/volgatrail-debug.cdx.json
+          output-file: app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json
           upload-artifact: false
           upload-release-assets: false
 
