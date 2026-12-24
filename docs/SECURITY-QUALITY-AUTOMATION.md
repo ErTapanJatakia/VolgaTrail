@@ -5,7 +5,7 @@
 | Control | Tool | Scope | Initial enforcement |
 |---|---|---|---|
 | Kotlin static analysis | Detekt 1.23.8 | Android Kotlin source and tests | Report-only baseline; findings uploaded as SARIF |
-| APK software inventory | Anchore Syft | Built debug APK | Required non-empty CycloneDX inventory |
+| APK software inventory | Anchore Syft | Resolved debug runtime classpath (Gradle artifacts) | Required non-empty CycloneDX inventory |
 | APK vulnerability scan | Anchore Grype | Syft CycloneDX SBOM | Report-only; SARIF uploaded to GitHub code scanning |
 | APK vulnerability scan | Google OSV-Scanner | Same CycloneDX SBOM | Findings uploaded to GitHub code scanning; scanner errors fail CI |
 | Android application static assessment | MobSF | Built debug APK | Report artifact; no score-based merge gate yet |
@@ -16,7 +16,7 @@ These checks supplement Android Lint, CodeQL, Gitleaks, Dependency Review, compi
 ## Important scope notes
 
 - JaCoCo currently measures JVM/Robolectric line coverage. It is not instrumentation or physical-device coverage.
-- Syft inventories components it can identify in the built APK. An APK SBOM is not a complete inventory of every Gradle-resolved dependency; dependency lockfiles and Gradle-level dependency inventory remain a separate improvement.
+- Syft inventories the resolved debug runtime classpath copied from Gradle, including transitive runtime artifacts that it can identify. This is a variant-specific dependency inventory, not a full source/build-plugin inventory.
 - Grype and OSV results are advisory during the initial baseline period. Findings must be reviewed for reachability, applicability, and available fixes before introducing merge-blocking severity thresholds.
 - MobSF is run locally inside the GitHub Actions runner. The APK is not submitted to a third-party hosted scanning service. The report is retained as a workflow artifact.
 - Detekt initially reports findings without failing the build so the existing codebase can be assessed before introducing a clean-baseline gate.
