@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VolgaTrail.Splash" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#F5EFE1</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_volgatrail_splash_native</item>
+    </style>
+</resources>

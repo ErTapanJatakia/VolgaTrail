@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -149,12 +150,13 @@ fun VolgaTrailTopBar(
                         }
                     } else if (showBrandMark) {
                         Image(
-                            painter = painterResource(R.drawable.ic_volgatrail),
+                            painter = painterResource(R.drawable.img_volgatrail_logo),
                             contentDescription = tr(english, "Логотип VolgaTrail", "VolgaTrail logo"),
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .padding(start = 16.dp, end = 4.dp)
                                 .size(34.dp)
-                                .clip(CircleShape)
+                                .testTag("topbar_brand_logo")
                         )
                     }
                 },
@@ -280,11 +282,12 @@ fun VolgaTrailNavigationRail(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.ic_volgatrail),
+                        painter = painterResource(R.drawable.img_volgatrail_logo),
                         contentDescription = tr(english, "Логотип VolgaTrail", "VolgaTrail logo"),
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(CircleShape)
+                            .testTag("rail_brand_logo")
                     )
                 }
             }

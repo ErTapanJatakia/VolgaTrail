@@ -1,6 +1,6 @@
 # VolgaTrail — Release-Candidate Readiness Report
 
-Updated at the end of **Prompt 9 (Integration Consolidation, CI/CD Hardening & Release-Candidate Verification)**.
+Updated at the end of **Prompt 10 (High-Resolution PNG Logo, Indo-Russian Visual Identity & Complete Splash-Screen Display)**.
 Every item carries an explicit status: `PASS`, `FAIL`, `NOT TESTED`, or `BLOCKED`.
 
 > No physical device, Android Emulator/ADB, GitHub Actions runner, or release keystore is available in this build environment.
@@ -12,20 +12,23 @@ Every item carries an explicit status: `PASS`, `FAIL`, `NOT TESTED`, or `BLOCKED
 
 | Area | Status | Verification Scope / Notes |
 | --- | --- | --- |
-| Repository baseline & workspace | `PASS` (local snapshot) | No `.git` metadata directory present in container workspace; added root `.gitignore` excluding build/IDE/SDK/binary outputs while preserving `gradle/wrapper/*`, `debug.keystore`, `debug.keystore.base64`, and legacy files |
+| Repository baseline & workspace | `PASS` (local snapshot) | No `.git` metadata directory present in container workspace; root `.gitignore` excludes build/IDE/SDK/binary outputs while preserving `gradle/wrapper/*`, `debug.keystore`, `debug.keystore.base64`, `assets/branding/`, and legacy files |
 | Application identity & version | `PASS` | `applicationId = "com.volgatrail.app"`, `namespace = "com.volgatrail.app"`, `versionName = "1.0.0"`, `versionCode = 1`, `minSdk = 24`, `targetSdk = 35`, `compileSdk = 35` |
 | APK & merged manifest metadata | `PASS` | `scripts/verify_offline_and_metadata.sh debug` + `apkanalyzer` on `app-debug.apk` confirm `applicationId = com.volgatrail.app`, `versionName = 1.0.0`, `versionCode = 1`, `android:allowBackup="false"`, and zero prohibited permissions |
 | Offline-only security boundary | `PASS` | Zero `<uses-permission>` declarations in `AndroidManifest.xml`, only AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` in merged manifests, zero cloud/network/auth/ads/analytics/billing libraries in Gradle/Kotlin sources |
+| PNG branding & Indo-Russian identity | `PASS` | Master RGBA PNG stored at `assets/branding/volgatrail_logo_master.png` (`1024 × 1024` native resolution, zero synthetic upscaling); derived PNG drawables & mipmaps integrated; obsolete `ic_volgatrail.xml` vector logo removed |
+| Launcher icon & native splash | `PASS` (manifest & resources) / `NOT TESTED` (physical launcher) | Adaptive icon (`mipmap-anydpi-v26/ic_launcher*.xml`, `66dp` safe-zone `ic_launcher_foreground.xml`, `#F5EFE1` `ic_launcher_background.xml`), `mdpi`–`xxxhdpi` legacy & circular `ic_launcher_round.png`, plus API 24–30 (`values/styles.xml`) and API 31+ (`values-v31/styles.xml`) native splash resources |
+| In-app branded splash screen | `PASS` (Robolectric Compose) / `NOT TESTED` (physical device) | `BrandedSplashScreen.kt` renders uncropped (`ContentScale.Fit`, `1:1` square box, `WindowInsets.safeDrawing`), supports tap-to-dismiss (`branded_splash_screen` & `48dp` `branded_splash_continue_button`), auto-dismisses after `1500 ms` fade-out, and handles `w320×470`, `w360×640`, `w411×915`, `w900×1280`, and `w640×360` landscape at `fontScale = 2.0f` |
 | Cross-trip & ViewModel consolidation | `PASS` | Hardened `VolgaTrailViewModel` structured module CRUD and `openExpensesForTrip` so cached `tripDetail` is only used when `tripDetail.tripId == tripId`, falling back to direct SQLite loads otherwise; added Russian error mappings for missing/unselected trips |
-| Responsive layout & **200%** font scale (`fontScale = 2.0f`) | `PASS` (Robolectric Compose) / `NOT TESTED` (physical device) | Added `FlowRow` trip action wrapping, `TopAppBar` expanded height scaling above `fontScale > 1.3f`, single-column theme swatches on compact phones at high `fontScale`, `maxLines = 2` on Appearance labels, header end-padding, and `ImeAction.Next`/`Done` across all input dialogs; verified at `w360dp-h640dp` (`200%`), `w320dp-h470dp`, and `w411dp-h915dp` |
-| Automated unit & Robolectric tests (Debug) | `PASS` | **148 / 148** passed across **12** suites (0 failed, 0 errors, 0 skipped, 0 `CloseGuard` warnings) |
-| Automated unit & Robolectric tests (Release) | `PASS` | **148 / 148** passed across **12** suites (0 failed, 0 errors, 0 skipped, 0 `CloseGuard` warnings) |
+| Responsive layout & **200%** font scale (`fontScale = 2.0f`) | `PASS` (Robolectric Compose) / `NOT TESTED` (physical device) | Added `FlowRow` trip action wrapping, `TopAppBar` expanded height scaling above `fontScale > 1.3f`, single-column theme swatches on compact phones at high `fontScale`, `maxLines = 2` on Appearance labels, header end-padding, and `ImeAction.Next`/`Done` across all input dialogs; verified at `w360dp-h640dp` (`200%`), `w320dp-h470dp`, `w411dp-h915dp`, `w900dp-h1280dp`, and `w640dp-h360dp` |
+| Automated unit & Robolectric tests (Debug) | `PASS` | **154 / 154** passed across **13** suites (0 failed, 0 errors, 0 skipped, 0 `CloseGuard` warnings) |
+| Automated unit & Robolectric tests (Release) | `PASS` | **154 / 154** passed across **13** suites (0 failed, 0 errors, 0 skipped, 0 `CloseGuard` warnings) |
 | `:app:assembleDebug` | `PASS` | Debug APK assembled cleanly and verified with `scripts/verify_offline_and_metadata.sh debug` |
 | `:app:assembleRelease` | `BLOCKED` | Compiles Kotlin, runs `lintVitalRelease` / `lintVitalAnalyzeRelease`, optimizes resources, compiles ART profile, and merges DEX cleanly; stops **solely** at `:app:packageRelease` (`SigningConfig "release" is missing required property "storeFile"`) |
 | Build toolchain reproducibility | `PASS` (local Gradle 9.3.1 / JDK 21) / `NOT TESTED` (CI Gradle 8.9 / JDK 17) | Local container provides only JDK 21 + Gradle 9.3.1 (`gradle-wrapper.properties` targets `9.3.1` for offline container support); CI workflows target Temurin JDK 17 + Gradle 8.9 |
-| GitHub Actions CI & Release workflows | `NOT TESTED` | Hardened `.github/workflows/android-ci.yml` and `android-release.yml` (wrapper validation, explicit debug & release tests, `scripts/verify_offline_and_metadata.sh`, `apksigner` cert output, temporary keystore cleanup, verification checksum artifacts); not executed on GitHub Actions |
-| Physical-device & TalkBack acceptance | `NOT TESTED` | Real SAF picker, soft-keyboard resize, orientation changes, and TalkBack traversal require real hardware |
-| RuStore publication readiness | `BLOCKED` | Pending release keystore secrets (`ANDROID_KEYSTORE_*`), signed `:app:assembleRelease` + `apksigner` verification on CI, CI run on Gradle 8.9 / JDK 17, and physical-device acceptance |
+| GitHub Actions CI & Release workflows | `NOT TESTED` | `.github/workflows/android-ci.yml` and `android-release.yml` configured with wrapper validation, debug & release tests, `scripts/verify_offline_and_metadata.sh`, `apksigner` cert output, temporary keystore cleanup, and checksum artifacts; not executed on GitHub Actions |
+| Physical-device & TalkBack acceptance | `NOT TESTED` | Real SAF picker, cold-start native-to-Compose splash transition, launcher icon mask rendering, soft-keyboard resize, orientation changes, and TalkBack traversal require real hardware |
+| RuStore publication readiness | `BLOCKED` | Pending release keystore secrets (`ANDROID_KEYSTORE_*`), signed `:app:assembleRelease` + `apksigner` verification on CI, CI run on Gradle 8.9 / JDK 17, and physical-device visual/UX acceptance |
 
 ---
 
@@ -48,13 +51,31 @@ Every item carries an explicit status: `PASS`, `FAIL`, `NOT TESTED`, or `BLOCKED
 
 ---
 
-## Verified Automated Test Inventory (Prompt 9)
+## Prompt 10 PNG Branding & Splash Architecture
+
+1. **Master & Derived PNG Assets (No Synthetic Upscaling)**:
+   - Master archive asset: `assets/branding/volgatrail_logo_master.png` (`1024 × 1024` RGBA PNG32 with transparent outer margin around an Indo-Russian mountain, pine valley, golden-sun, river-trail circular emblem; native generated pixels without synthetic upscaling).
+   - App UI & Splash drawable: `app/src/main/res/drawable/img_volgatrail_logo.png` (`704 × 704` RGBA PNG32 native crop around the circular emblem).
+   - Adaptive launcher foreground art: `app/src/main/res/drawable/img_volgatrail_launcher.png` (`512 × 512` RGBA PNG32) rendered inside `ic_launcher_foreground.xml` (`66dp × 66dp` centered safe zone) over `ic_launcher_background.xml` (`#F5EFE1`).
+   - Native splash badge: `app/src/main/res/drawable/ic_volgatrail_splash_native.png` (`288 × 288` RGBA PNG32 with centered `176 × 176` emblem inside Android 12+ circular mask safe zone).
+   - Legacy & circular launcher mipmaps (`mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` and `ic_launcher_round.png` at `48`, `72`, `96`, `144`, `192` px) + `mipmap-anydpi-v26/ic_launcher*.xml`.
+   - Removed obsolete XML vector logo `app/src/main/res/drawable/ic_volgatrail.xml`.
+2. **Integration Points**:
+   - `AndroidManifest.xml`: `android:icon="@mipmap/ic_launcher"`, `android:roundIcon="@mipmap/ic_launcher_round"`, `android:theme="@style/Theme.VolgaTrail.Splash"`.
+   - Native splash themes: `values/styles.xml` (`Theme.VolgaTrail.Splash` using `bg_splash_window.xml`) and `values-v31/styles.xml` (`android:windowSplashScreenBackground` `#F5EFE1` + `android:windowSplashScreenAnimatedIcon`).
+   - In-app branded splash screen: `BrandedSplashScreen.kt` (triggered in `VolgaTrailApp.kt` with `showSplashOnLaunch: Boolean = true`, uncropped `ContentScale.Fit` square `aspectRatio(1f)` logo, `WindowInsets.safeDrawing`, scrollable `BoxWithConstraints` landscape/tablet/font-scale responsiveness, tap-to-dismiss backdrop & `48dp` continue button, `1500 ms` auto-dismiss fade-out).
+   - In-app branding surfaces: `VolgaTrailChrome.kt` (`VolgaTrailTopBar` & `VolgaTrailNavigationRail`) and `AppearanceScreen.kt` (`About / Privacy` card showing `R.drawable.img_volgatrail_logo` + `"VolgaTrail · v1.0.0"`).
+
+---
+
+## Verified Automated Test Inventory (Prompt 10)
 
 Exact counts read from `app/build/test-results/testDebugUnitTest/TEST-*.xml` and `app/build/test-results/testReleaseUnitTest/TEST-*.xml`:
 
 | Test Class | Debug | Release | Failed / Skipped / Errors | Focus |
 | --- | ---: | ---: | --- | --- |
 | `BackupValidationTest` | 38 | 38 | 0 / 0 / 0 | Backup format validation, strict JSON parsing, AES-256-GCM encryption round-trips, corruption & tamper rejection |
+| `BrandedSplashAndLogoTest` | 6 | 6 | 0 / 0 / 0 | Prompt 10: PNG drawables & manifest icon resolution, removed `ic_volgatrail` guard, uncropped square splash logo layout across `w320×470`, `w360×640`, `w411×915`, `w900×1280`, `w640×360` + `fontScale = 2.0f`, tap-to-dismiss, `1500 ms` auto-dismiss, TopBar/Rail/About PNG branding |
 | `ComposeUiAcceptanceTest` | 6 | 6 | 0 / 0 / 0 | End-to-end Compose UI flows via `createAndroidComposeRule<MainActivity>()`, accessibility semantics, integrity check UI, compact/landscape/tablet qualifiers |
 | `DestinationGuideTest` | 7 | 7 | 0 / 0 / 0 | Bundled destination guide lookup, search, and offline content invariants |
 | `IntegrationAuditTest` | 6 | 6 | 0 / 0 / 0 | Backend–UI integration, lifecycle ownership, cross-trip isolation (`openExpensesForTrip` & structured CRUD) |
@@ -66,7 +87,7 @@ Exact counts read from `app/build/test-results/testDebugUnitTest/TEST-*.xml` and
 | `TripManagementStateTest` | 4 | 4 | 0 / 0 / 0 | Dashboard summary counters, trip status classification, filtering/sorting |
 | `TripModelTest` | 27 | 27 | 0 / 0 / 0 | Domain model validation, ISO date checks, exact numeric rules |
 | `TripWorkspaceHelpersTest` | 7 | 7 | 0 / 0 / 0 | Workspace formatting, budget snapshot math, grouping helpers |
-| **Total** | **148** | **148** | **0 / 0 / 0** | **12 test suites, 0 `CloseGuard` warnings** |
+| **Total** | **154** | **154** | **0 / 0 / 0** | **13 test suites, 0 `CloseGuard` warnings** |
 
 ---
 

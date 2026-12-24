@@ -68,6 +68,10 @@ class ResponsiveFontScaleTest {
     fun tripsActionRowAndAppearanceSingleColumnRemainAccessibleAt200PercentFontScale() {
         composeRule.waitForIdle()
         assertEquals(2.0f, composeRule.density.fontScale, 0.01f)
+        composeRule.onNodeWithTag("branded_splash_continue_button")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("nav_trips").assertIsDisplayed().performClick()
         composeRule.waitForIdle()

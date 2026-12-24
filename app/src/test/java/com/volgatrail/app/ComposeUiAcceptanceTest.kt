@@ -62,9 +62,20 @@ class ComposeUiAcceptanceTest {
     private fun readPacking(): List<PackingItem> =
         LocalTripStore(RuntimeEnvironment.getApplication()).use { it.loadPacking() }
 
+    private fun dismissLaunchSplash() {
+        composeRule.waitForIdle()
+        val hasSplash = composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("branded_splash_continue_button"))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+        if (hasSplash) {
+            composeRule.onNodeWithTag("branded_splash_continue_button").performClick()
+            composeRule.waitForIdle()
+        }
+    }
+
     @Test
     fun dashboardEmptyTripsValidationCreateEditAndDeleteFlow() {
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         // Initial empty dashboard CTA is visible and reachable.
         composeRule.onNodeWithTag("dashboard_create_first_trip_button")
             .performScrollTo()
@@ -134,7 +145,7 @@ class ComposeUiAcceptanceTest {
 
     @Test
     fun tripModulesNavigationAndCrudWorkEndToEndThroughComposeUi() {
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         composeRule.onNodeWithTag("dashboard_create_first_trip_button")
             .performScrollTo()
             .performClick()
@@ -230,7 +241,7 @@ class ComposeUiAcceptanceTest {
 
     @Test
     fun packingChecklistThemeLanguageAccessibilityAndBackupEntryPoints() {
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         // Top bar title and sections expose heading semantics; language toggle has descriptive contentDescription.
         assertTrue(
             composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -296,7 +307,7 @@ class ComposeUiAcceptanceTest {
     @Test
     @Config(sdk = [35], qualifiers = "w320dp-h568dp-port-mdpi")
     fun compactSmallPhoneShowsBottomNavAndReachableCreateButton() {
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         composeRule.onNodeWithTag("nav_home").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_trips").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_create_first_trip_button")
@@ -307,7 +318,7 @@ class ComposeUiAcceptanceTest {
     @Test
     @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-mdpi")
     fun landscapeScreenSwitchesToNavigationRailAndKeepsContentReachable() {
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         composeRule.onNodeWithTag("rail_home").assertIsDisplayed()
         composeRule.onNodeWithTag("rail_trips").assertIsDisplayed()
         composeRule.onNodeWithTag("rail_appearance").performScrollTo().assertIsDisplayed()
@@ -323,7 +334,7 @@ class ComposeUiAcceptanceTest {
         config.fontScale = 1.5f
         @Suppress("DEPRECATION")
         composeRule.activity.resources.updateConfiguration(config, composeRule.activity.resources.displayMetrics)
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         composeRule.onNodeWithTag("rail_home").assertIsDisplayed()
         composeRule.onNodeWithTag("rail_trips").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_create_first_trip_button")

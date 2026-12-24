@@ -47,10 +47,21 @@ class ResponsiveLayoutRegressionTest {
     private fun readTrips(): List<Trip> =
         LocalTripStore(RuntimeEnvironment.getApplication()).use { it.loadTrips() }
 
+    private fun dismissLaunchSplash() {
+        composeRule.waitForIdle()
+        val hasSplash = composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("branded_splash_continue_button"))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+        if (hasSplash) {
+            composeRule.onNodeWithTag("branded_splash_continue_button").performClick()
+            composeRule.waitForIdle()
+        }
+    }
+
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h915dp-port-mdpi")
     fun tripEditorDialogOpensValidatesAndSavesWithoutMeasureLoopOn411x915() {
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         composeRule.onNodeWithTag("dashboard_create_first_trip_button")
             .performScrollTo()
             .assertIsDisplayed()
@@ -81,7 +92,7 @@ class ResponsiveLayoutRegressionTest {
     @Test
     @Config(sdk = [35], qualifiers = "w320dp-h470dp-port-mdpi")
     fun shortViewportSnackbarDoesNotOverlapBottomButtonsOrBreakBottomBar() {
-        composeRule.waitForIdle()
+        dismissLaunchSplash()
         // Trigger a packing-item Snackbar while BottomBar is visible on the 320x470 viewport.
         composeRule.onNodeWithTag("nav_packing").assertIsDisplayed().performClick()
         composeRule.waitForIdle()

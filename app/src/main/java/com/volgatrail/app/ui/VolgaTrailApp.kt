@@ -1,6 +1,9 @@
 package com.volgatrail.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
@@ -43,6 +47,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.volgatrail.app.expensesForTrip
+import com.volgatrail.app.ui.components.BrandedSplashScreen
 import com.volgatrail.app.ui.components.ConfirmDeleteTripDialog
 import com.volgatrail.app.ui.components.ErrorBanner
 import com.volgatrail.app.ui.components.ExpenseEditorDialog
@@ -66,8 +71,12 @@ import com.volgatrail.app.ui.state.UiFeedback
 import com.volgatrail.app.ui.state.VolgaTrailViewModel
 
 @Composable
-fun VolgaTrailApp(viewModel: VolgaTrailViewModel) {
+fun VolgaTrailApp(
+    viewModel: VolgaTrailViewModel,
+    showSplashOnLaunch: Boolean = true
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showSplash by rememberSaveable(showSplashOnLaunch) { mutableStateOf(showSplashOnLaunch) }
     val snackbarHostState = remember { SnackbarHostState() }
     var contentBottomY by remember { mutableFloatStateOf(0f) }
     var snackbarTopY by remember { mutableStateOf<Float?>(null) }
@@ -398,6 +407,16 @@ fun VolgaTrailApp(viewModel: VolgaTrailViewModel) {
             initial = state.editingPackingItem,
             onDismiss = viewModel::dismissPackingDialog,
             onSave = viewModel::savePackingItem
+        )
+    }
+
+    AnimatedVisibility(
+        visible = showSplash,
+        exit = fadeOut(animationSpec = tween(durationMillis = 260))
+    ) {
+        BrandedSplashScreen(
+            english = state.english,
+            onDismiss = { showSplash = false }
         )
     }
 }
