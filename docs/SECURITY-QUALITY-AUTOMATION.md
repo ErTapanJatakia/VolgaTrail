@@ -9,13 +9,14 @@
 | Dependency vulnerability scan | Anchore Grype | Syft CycloneDX SBOM | Report-only; SARIF uploaded to GitHub code scanning |
 | Dependency vulnerability scan | Google OSV-Scanner | Same CycloneDX SBOM | Findings uploaded to GitHub code scanning; scanner errors fail CI |
 | Android application static assessment | MobSF | Built debug APK | Report artifact; no score-based merge gate yet |
-| Unit-test coverage | Android Gradle Plugin JaCoCo | Debug JVM/Robolectric tests | Baseline only; no percentage threshold yet |
+| Unit-test coverage | Android Gradle Plugin JaCoCo | Debug JVM/Robolectric tests | Baseline only: 372 / 9,428 executable lines (3.95%); no percentage threshold yet |
 
 These checks supplement Android Lint, CodeQL, Gitleaks, Dependency Review, compilation, tests, offline-boundary verification, and APK metadata checks.
 
 ## Important scope notes
 
-- JaCoCo currently measures JVM/Robolectric line coverage. It is not instrumentation or physical-device coverage.
+- JaCoCo currently measures JVM/Robolectric line coverage. The first captured baseline was 3.95%; treat this as a signal to expand tests, not as a release gate. It is not instrumentation or physical-device coverage.
+- The CI pipeline builds a debug APK in an independent job so a test/scanner outage does not block delivery of an installable physical-acceptance build. The artifact is a debug build, not the production-signed release APK.
 - Syft inventories the resolved debug runtime classpath copied from Gradle, including transitive runtime artifacts that it can identify. This is a variant-specific dependency inventory, not a full source/build-plugin inventory.
 - Grype and OSV results are advisory during the initial baseline period. Findings must be reviewed for reachability, applicability, and available fixes before introducing merge-blocking severity thresholds.
 - MobSF is run locally inside the GitHub Actions runner. The APK is not submitted to a third-party hosted scanning service. The report is retained as a workflow artifact.
