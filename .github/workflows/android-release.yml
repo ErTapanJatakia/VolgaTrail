@@ -69,6 +69,7 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          VERIFY_DIR="app/build/outputs/apk/release/verification"
           test -s "$APK"
           test -x "$APKANALYZER"
           test -x "$APKSIGNER"
@@ -81,7 +82,7 @@ jobs:
           test "$VERSION_NAME" = "1.0.0" || { echo "Unexpected APK version name: $VERSION_NAME"; exit 1; }
           test "$VERSION_CODE" = "1" || { echo "Unexpected APK version code: $VERSION_CODE"; exit 1; }
 
-          mkdir -p "$RUNNER_TEMP/volgatrail-release-verification"
+          mkdir -p "$VERIFY_DIR"
           {
             echo "applicationId=$APP_ID"
             echo "versionName=$VERSION_NAME"
@@ -90,7 +91,7 @@ jobs:
             "$APKSIGNER" verify --verbose --print-certs "$APK"
             echo
             sha256sum "$APK"
-          } | tee "$RUNNER_TEMP/volgatrail-release-verification/verification.txt"
+          } | tee "$VERIFY_DIR/verification.txt"
 
       - name: Upload signed release APK and verification evidence
         uses: actions/upload-artifact@v4
@@ -98,6 +99,6 @@ jobs:
           name: VolgaTrail-release-${{ github.ref_name }}
           path: |
             app/build/outputs/apk/release/app-release.apk
-            ${{ runner.temp }}/volgatrail-release-verification/verification.txt
+            app/build/outputs/apk/release/verification/verification.txt
           if-no-files-found: error
           retention-days: 14
