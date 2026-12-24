@@ -27,7 +27,7 @@ jobs:
         uses: gradle/actions/wrapper-validation@v3
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -41,7 +41,7 @@ jobs:
       # Reassert JDK 17 after Android SDK setup so Gradle/Kotlin never inherit
       # a newer runner default that this project's Kotlin compiler cannot parse.
       - name: Reassert JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
