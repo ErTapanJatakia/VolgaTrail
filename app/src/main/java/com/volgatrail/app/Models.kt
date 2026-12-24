@@ -1,42 +1,119 @@
 package com.volgatrail.app
 
-import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
+import java.util.Currency
 import java.util.Locale
 
-data class TripDraft(val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String, val itineraryStops: List<String> = emptyList()) {
-    fun validationError(): String? {
-        if (name.isBlank() || destination.isBlank()) return "Trip name and destination are required"
-        if (startDate.isNotBlank() && !isValidIsoDate(startDate)) return "Use a valid date in YYYY-MM-DD format for the start date"
-        if (endDate.isNotBlank() && !isValidIsoDate(endDate)) return "Use a valid date in YYYY-MM-DD format for the end date"
-        if (startDate.isNotBlank() && endDate.isNotBlank() && startDate > endDate) return "End date must not be before start date"
-        return null
-    }
+private val VALID_CURRENCY_CODES: Set<String> by lazy {
+    Currency.getAvailableCurrencies().map { it.currencyCode }.toSet()
 }
-private fun isValidIsoDate(value: String): Boolean {
-    if (!value.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) return false
+
+private val ISO_DATE_PATTERN = Regex("\\d{4}-\\d{2}-\\d{2}")
+private val TIME_PATTERN = Regex("\\d{2}:\\d{2}")
+private val ISO_DATE_TIME_PATTERN = Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}")
+private val CURRENCY_PATTERN = Regex("[A-Z]{3}")
+
+internal fun isValidIsoDate(value: String): Boolean {
+    if (!value.matches(ISO_DATE_PATTERN)) return false
     val format = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { isLenient = false }
     val position = ParsePosition(0)
     val parsed = format.parse(value, position)
     return parsed != null && position.index == value.length && format.format(parsed) == value
 }
 
-data class Trip(val id: Long, val name: String, val destination: String, val startDate: String, val endDate: String, val notes: String, val itineraryStops: List<String> = emptyList())
-data class ExpenseDraft(val title: String, val amount: Double, val tripId: Long? = null) {
-    fun validationError(): String? = if (title.isBlank() || !amount.isFinite() || amount <= 0.0) "Enter a description and a positive amount" else null
+internal fun isValidTime(value: String): Boolean {
+    if (!value.matches(TIME_PATTERN)) return false
+    val hour = value.substring(0, 2).toIntOrNull() ?: return false
+    val minute = value.substring(3, 5).toIntOrNull() ?: return false
+    return hour in 0..23 && minute in 0..59
 }
-data class Expense(val id: Long, val title: String, val amount: Double, val tripId: Long? = null)
 
-fun expensesForTrip(expenses: List<Expense>, tripId: Long): List<Expense> = expenses.filter { it.tripId == tripId }
+internal fun isValidIsoDateTime(value: String): Boolean {
+    if (!value.matches(ISO_DATE_TIME_PATTERN)) return false
+    return isValidIsoDate(value.substring(0, 10)) && isValidTime(value.substring(11, 16))
+}
+
+internal fun isValidCurrencyCode(value: String): Boolean =
+    value.matches(CURRENCY_PATTERN) && value in VALID_CURRENCY_CODES
+
+data class TripDraft(
+    val name: String,
+    val destination: String,
+    val startDate: String,
+    val endDate: String,
+    val notes: String,
+    val itineraryStops: List<String> = emptyList()
+) {
+    fun validationError(): String? {
+        if (name.isBlank() || destination.isBlank()) return "Trip name and destination are required"
+        if (startDate.isNotBlank() && !isValidIsoDate(startDate)) {
+            return "Use a valid date in YYYY-MM-DD format for the start date"
+        }
+        if (endDate.isNotBlank() && !isValidIsoDate(endDate)) {
+            return "Use a valid date in YYYY-MM-DD format for the end date"
+        }
+        if (startDate.isNotBlank() && endDate.isNotBlank() && startDate > endDate) {
+            return "End date must not be before start date"
+        }
+        if (itineraryStops.any { it.isBlank() }) {
+            return "Itinerary stops must not be blank"
+        }
+        return null
+    }
+}
+
+data class Trip(
+    val id: Long,
+    val name: String,
+    val destination: String,
+    val startDate: String,
+    val endDate: String,
+    val notes: String,
+    val itineraryStops: List<String> = emptyList()
+) {
+    fun validationError(): String? {
+        if (id <= 0L) return "Trip ID must be positive"
+        return TripDraft(name, destination, startDate, endDate, notes, itineraryStops).validationError()
+    }
+}
+
+data class ExpenseDraft(val title: String, val amount: Double, val tripId: Long? = null) {
+    fun validationError(): String? =
+        if (title.isBlank() || !amount.isFinite() || amount <= 0.0) {
+            "Enter a description and a positive amount"
+        } else {
+            null
+        }
+}
+
+data class Expense(
+    val id: Long,
+    val title: String,
+    val amount: Double,
+    val tripId: Long? = null
+) {
+    fun validationError(): String? {
+        if (id <= 0L) return "Expense ID must be positive"
+        return ExpenseDraft(title, amount, tripId).validationError()
+    }
+}
+
+fun expensesForTrip(expenses: List<Expense>, tripId: Long): List<Expense> =
+    expenses.filter { it.tripId == tripId }
 
 fun totalExpenses(expenses: List<Expense>): Double = expenses.sumOf { it.amount }
 
 fun detachExpensesFromTrip(expenses: List<Expense>, tripId: Long): List<Expense> =
     expenses.map { if (it.tripId == tripId) it.copy(tripId = null) else it }
-data class PackingItem(val id: Long, val label: String, val packed: Boolean)
+
+data class PackingItem(val id: Long, val label: String, val packed: Boolean) {
+    fun validationError(): String? {
+        if (id <= 0L) return "Packing item ID must be positive"
+        if (label.isBlank()) return "Packing item label is required"
+        return null
+    }
+}
 
 fun initialPackingItems(saved: List<PackingItem>, hasSavedList: Boolean): List<PackingItem> {
     if (hasSavedList) return saved
@@ -46,47 +123,175 @@ fun initialPackingItems(saved: List<PackingItem>, hasSavedList: Boolean): List<P
         "Лекарства / Medication",
         "Одежда / Clothing",
         "Бутылка воды / Water bottle"
-    ).mapIndexed { index, label -> PackingItem(index.toLong(), label, false) }
+    ).mapIndexed { index, label -> PackingItem((index + 1).toLong(), label, false) }
 }
 
-class LocalTripStore(context: Context) {
-    private val prefs = context.getSharedPreferences("volgatrail_local", Context.MODE_PRIVATE)
-
-    fun loadEnglish(): Boolean = prefs.getBoolean("english", false)
-    fun saveEnglish(value: Boolean) { prefs.edit().putBoolean("english", value).apply() }
-
-    fun loadTrips(): List<Trip> = runCatching {
-        val a = JSONArray(prefs.getString("trips", "[]"))
-        (0 until a.length()).map { i -> a.getJSONObject(i).let { Trip(it.getLong("id"), it.getString("name"), it.getString("destination"), it.optString("start"), it.optString("end"), it.optString("notes"), it.optJSONArray("stops")?.let { stops -> (0 until stops.length()).map { index -> stops.optString(index) }.filter { stop -> stop.isNotBlank() } } ?: emptyList()) } }
-    }.getOrDefault(emptyList())
-
-    fun saveTrips(items: List<Trip>) {
-        val a = JSONArray()
-        items.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("destination", it.destination).put("start", it.startDate).put("end", it.endDate).put("notes", it.notes).put("stops", JSONArray(it.itineraryStops))) }
-        prefs.edit().putString("trips", a.toString()).apply()
+data class ItineraryEvent(
+    val id: Long,
+    val tripId: Long,
+    val title: String,
+    val date: String,
+    val startTime: String = "",
+    val endTime: String = "",
+    val location: String = "",
+    val notes: String = "",
+    val position: Int = 0
+) {
+    fun validationError(): String? {
+        if (id <= 0L || tripId <= 0L) return "Event and trip IDs must be positive"
+        if (title.isBlank()) return "Event title is required"
+        if (!isValidIsoDate(date)) return "Event date must use YYYY-MM-DD format"
+        if (startTime.isNotBlank() && !isValidTime(startTime)) return "Start time must use HH:mm format"
+        if (endTime.isNotBlank() && !isValidTime(endTime)) return "End time must use HH:mm format"
+        if (startTime.isNotBlank() && endTime.isNotBlank() && endTime < startTime) {
+            return "End time must not be before start time"
+        }
+        if (position < 0) return "Position must be non-negative"
+        return null
     }
+}
 
-    fun loadExpenses(): List<Expense> = runCatching {
-        val a = JSONArray(prefs.getString("expenses", "[]"))
-        (0 until a.length()).map { i -> a.getJSONObject(i).let { Expense(it.getLong("id"), it.getString("title"), it.getDouble("amount"), if (it.has("tripId") && !it.isNull("tripId")) it.getLong("tripId") else null) } }
-    }.getOrDefault(emptyList())
+enum class TravelSegmentType {
+    TRAIN,
+    FLIGHT,
+    BUS,
+    CAR,
+    FERRY,
+    OTHER;
 
-    fun saveExpenses(items: List<Expense>) {
-        val a = JSONArray()
-        items.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("amount", it.amount).put("tripId", it.tripId ?: JSONObject.NULL)) }
-        prefs.edit().putString("expenses", a.toString()).apply()
+    fun label(english: Boolean): String = when (this) {
+        TRAIN -> if (english) "Train" else "Поезд"
+        FLIGHT -> if (english) "Flight" else "Перелёт"
+        BUS -> if (english) "Bus" else "Автобус"
+        CAR -> if (english) "Car" else "Автомобиль"
+        FERRY -> if (english) "Ferry" else "Паром"
+        OTHER -> if (english) "Other" else "Другое"
     }
+}
 
-    fun hasSavedPackingList(): Boolean = prefs.contains("packing")
-
-    fun loadPacking(): List<PackingItem> = runCatching {
-        val a = JSONArray(prefs.getString("packing", "[]"))
-        (0 until a.length()).map { i -> a.getJSONObject(i).let { PackingItem(it.getLong("id"), it.getString("label"), it.getBoolean("packed")) } }
-    }.getOrDefault(emptyList())
-
-    fun savePacking(items: List<PackingItem>) {
-        val a = JSONArray()
-        items.forEach { a.put(JSONObject().put("id", it.id).put("label", it.label).put("packed", it.packed)) }
-        prefs.edit().putString("packing", a.toString()).apply()
+data class TravelSegment(
+    val id: Long,
+    val tripId: Long,
+    val type: TravelSegmentType,
+    val provider: String = "",
+    val origin: String,
+    val destination: String,
+    val departureAt: String = "",
+    val arrivalAt: String = "",
+    val bookingRef: String = "",
+    val notes: String = "",
+    val position: Int = 0
+) {
+    fun validationError(): String? {
+        if (id <= 0L || tripId <= 0L) return "Segment and trip IDs must be positive"
+        if (origin.isBlank() || destination.isBlank()) return "Origin and destination are required"
+        if (departureAt.isNotBlank() && !isValidIsoDateTime(departureAt)) {
+            return "Departure time must use YYYY-MM-DDTHH:mm format"
+        }
+        if (arrivalAt.isNotBlank() && !isValidIsoDateTime(arrivalAt)) {
+            return "Arrival time must use YYYY-MM-DDTHH:mm format"
+        }
+        if (departureAt.isNotBlank() && arrivalAt.isNotBlank() && arrivalAt < departureAt) {
+            return "Arrival time must not be before departure time"
+        }
+        if (position < 0) return "Position must be non-negative"
+        return null
     }
+}
+
+data class Accommodation(
+    val id: Long,
+    val tripId: Long,
+    val name: String,
+    val address: String = "",
+    val checkInDate: String = "",
+    val checkOutDate: String = "",
+    val confirmationCode: String = "",
+    val phone: String = "",
+    val notes: String = ""
+) {
+    fun validationError(): String? {
+        if (id <= 0L || tripId <= 0L) return "Accommodation and trip IDs must be positive"
+        if (name.isBlank()) return "Accommodation name is required"
+        if (checkInDate.isNotBlank() && !isValidIsoDate(checkInDate)) {
+            return "Check-in date must use YYYY-MM-DD format"
+        }
+        if (checkOutDate.isNotBlank() && !isValidIsoDate(checkOutDate)) {
+            return "Check-out date must use YYYY-MM-DD format"
+        }
+        if (checkInDate.isNotBlank() && checkOutDate.isNotBlank() && checkOutDate < checkInDate) {
+            return "Check-out date must not be before check-in date"
+        }
+        if (phone.length > 40) return "Phone number must not exceed 40 characters"
+        return null
+    }
+}
+
+data class TravelDocument(
+    val id: Long,
+    val tripId: Long,
+    val title: String,
+    val documentType: String = "",
+    val issuer: String = "",
+    val expiryDate: String = "",
+    val notes: String = ""
+) {
+    fun validationError(): String? {
+        if (id <= 0L || tripId <= 0L) return "Document and trip IDs must be positive"
+        if (title.isBlank()) return "Document title is required"
+        if (expiryDate.isNotBlank() && !isValidIsoDate(expiryDate)) {
+            return "Expiry date must use YYYY-MM-DD format"
+        }
+        return null
+    }
+}
+
+data class EmergencyContact(
+    val id: Long,
+    val tripId: Long,
+    val name: String,
+    val relationship: String = "",
+    val phone: String,
+    val notes: String = ""
+) {
+    fun validationError(): String? {
+        if (id <= 0L || tripId <= 0L) return "Contact and trip IDs must be positive"
+        if (name.isBlank() || phone.isBlank()) return "Contact name and phone are required"
+        if (phone.length > 40) return "Phone number must not exceed 40 characters"
+        return null
+    }
+}
+
+data class TripBudget(
+    val id: Long,
+    val tripId: Long,
+    val currencyCode: String,
+    val plannedAmount: Double
+) {
+    fun validationError(): String? {
+        if (id <= 0L || tripId <= 0L) return "Budget and trip IDs must be positive"
+        if (!isValidCurrencyCode(currencyCode)) return "Currency code must be a valid uppercase ISO 4217 code"
+        if (!plannedAmount.isFinite() || plannedAmount <= 0.0) return "Planned budget must be positive and finite"
+        return null
+    }
+}
+
+data class BackupImportResult(
+    val tripsImported: Int,
+    val expensesImported: Int,
+    val packingItemsImported: Int,
+    val itineraryEventsImported: Int,
+    val travelSegmentsImported: Int,
+    val accommodationsImported: Int,
+    val travelDocumentsImported: Int,
+    val emergencyContactsImported: Int,
+    val budgetsImported: Int
+)
+
+data class DatabaseIntegrityReport(
+    val integrityMessages: List<String>,
+    val foreignKeyViolations: List<String>
+) {
+    val isHealthy: Boolean
+        get() = integrityMessages == listOf("ok") && foreignKeyViolations.isEmpty()
 }
