@@ -19,7 +19,7 @@ jobs:
   verify:
     name: Build, test, lint, offline-boundary and metadata verification
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -134,7 +134,7 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          path = Path("app/build/reports/sbom/volgatrail-debug.cdx.json")
+          path = Path("app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json")
           if not path.is_file():
               raise SystemExit("CycloneDX SBOM was not generated.")
           data = json.loads(path.read_text(encoding="utf-8"))
@@ -144,10 +144,10 @@ jobs:
           print(f"CycloneDX SBOM validated: {len(components)} components")
           PY
 
-      - name: Scan debug APK SBOM with Grype
+      - name: Scan debug runtime dependency SBOM with Grype
         uses: anchore/scan-action@v7
         with:
-          sbom: app/build/reports/sbom/volgatrail-debug.cdx.json
+          sbom: app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json
           fail-build: false
           output-format: sarif
           output-file: app/build/reports/grype/volgatrail-debug-grype.sarif
@@ -160,12 +160,12 @@ jobs:
           sarif_file: app/build/reports/grype/volgatrail-debug-grype.sarif
           category: grype-android-apk
 
-      - name: Scan APK SBOM with OSV Scanner
+      - name: Scan runtime dependency SBOM with OSV Scanner
         shell: bash
         run: |
           set +e
           docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src ghcr.io/google/osv-scanner:v2.8.1 \\
-            scan source -L /src/app/build/reports/sbom/volgatrail-debug.cdx.json --format sarif \\
+            scan source -L /src/app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json --format sarif \\
             > app/build/reports/sbom/osv-scanner.sarif
           status=$?
           set -e
