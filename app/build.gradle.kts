@@ -29,6 +29,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Collect JaCoCo coverage for local JVM tests, including Robolectric.
+            enableUnitTestCoverage = true
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
