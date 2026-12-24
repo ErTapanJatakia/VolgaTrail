@@ -61,6 +61,44 @@ jobs:
       - name: Run release unit and Robolectric tests
         run: ./gradlew --no-daemon --stacktrace :app:testReleaseUnitTest
 
+      - name: Generate JaCoCo unit-test coverage
+        run: ./gradlew --no-daemon --stacktrace :app:createDebugUnitTestCoverageReport
+
+      - name: Summarize JaCoCo line coverage
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("app/build/reports/coverage/test/debug/report.xml")
+          if not report.is_file():
+              print("JaCoCo XML report not found; coverage summary unavailable.")
+              raise SystemExit(0)
+
+          root = ET.parse(report).getroot()
+          counters = {node.attrib.get("type"): node.attrib for node in root.findall("counter")}
+          line = counters.get("LINE")
+          if not line:
+              print("JaCoCo report contains no LINE counter; coverage summary unavailable.")
+              raise SystemExit(0)
+
+          covered = int(line.get("covered", "0"))
+          missed = int(line.get("missed", "0"))
+          total = covered + missed
+          percent = (covered / total * 100.0) if total else 0.0
+          summary = (
+              "## JaCoCo unit-test coverage\n\n"
+              f"- Executable lines covered: **{covered:,} / {total:,}**\n"
+              f"- Line coverage: **{percent:.2f}%**\n"
+              "- Scope: debug JVM unit tests, including Robolectric. This is not physical-device coverage.\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write(summary)
+          PY
+
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
@@ -94,7 +132,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload test reports, lint and diagnostics
+      - name: Upload test, lint and coverage reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -104,5 +142,6 @@ jobs:
             app/build/reports/tests/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
+            app/build/reports/coverage/test/debug/
           if-no-files-found: warn
           retention-days: 14
