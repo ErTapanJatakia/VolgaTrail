@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  security-events: write
 
 concurrency:
   group: volgatrail-android-${{ github.workflow }}-${{ github.ref }}
@@ -54,6 +55,16 @@ jobs:
 
       - name: Run Android Lint
         run: ./gradlew --no-daemon --stacktrace :app:lintDebug
+
+      - name: Run Detekt Kotlin static analysis
+        run: ./gradlew --no-daemon --stacktrace :app:detekt
+
+      - name: Upload Detekt findings to GitHub code scanning
+        if: always() && hashFiles('app/build/reports/detekt/detekt.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: app/build/reports/detekt/detekt.sarif
+          category: detekt-kotlin
 
       - name: Run debug unit and Robolectric tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
@@ -102,6 +113,46 @@ jobs:
 
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Generate CycloneDX SBOM for debug APK
+        uses: anchore/sbom-action@v0
+        with:
+          file: app/build/outputs/apk/debug/app-debug.apk
+          format: cyclonedx-json
+          output-file: app/build/reports/sbom/volgatrail-debug.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Validate generated SBOM
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("app/build/reports/sbom/volgatrail-debug.cdx.json")
+          if not path.is_file():
+              raise SystemExit("CycloneDX SBOM was not generated.")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          components = data.get("components", [])
+          if not components:
+              raise SystemExit("CycloneDX SBOM contains no components; refusing to publish an empty inventory.")
+          print(f"CycloneDX SBOM validated: {len(components)} components")
+          PY
+
+      - name: Scan debug APK SBOM with Grype
+        uses: anchore/scan-action@v7
+        with:
+          sbom: app/build/reports/sbom/volgatrail-debug.cdx.json
+          fail-build: false
+          output-format: sarif
+          output-file: app/build/reports/grype/volgatrail-debug-grype.sarif
+          cache-db: true
+
+      - name: Upload Grype findings to GitHub code scanning
+        if: always() && hashFiles('app/build/reports/grype/volgatrail-debug-grype.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: app/build/reports/grype/volgatrail-debug-grype.sarif
+          category: grype-android-apk
 
       - name: Verify offline boundary and APK metadata
         run: |
