@@ -392,7 +392,9 @@ internal class VolgaTrailDatabaseHelper(
                     if (value.bitLength() > 63) {
                         throw IllegalArgumentException("Field '$key' overflows 64-bit integer range")
                     }
-                    value.longValueExact()
+                    // The bit-length guard proves the value fits in a signed Long,
+                    // including Long.MIN_VALUE, while longValue() is API 1 compatible.
+                    value.toLong()
                 }
                 else -> throw IllegalArgumentException("Field '$key' must be an exact integer")
             }
