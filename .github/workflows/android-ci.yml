@@ -98,8 +98,22 @@ jobs:
       - name: Verify Java runtime
         run: java -version
 
+      # Maven Central can intermittently return HTTP 429 on hosted runners.
+      # Retry the dependency-resolving compile as a whole; successful downloads
+      # remain in Gradle's cache for the subsequent test/lint/scanner tasks.
       - name: Compile debug and release Kotlin
-        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:compileReleaseKotlin
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Kotlin compilation attempt $attempt/3"
+            if ./gradlew --no-daemon --stacktrace --max-workers=2 :app:compileDebugKotlin :app:compileReleaseKotlin; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Run Detekt Kotlin static analysis
         run: ./gradlew --no-daemon --stacktrace :app:detekt
