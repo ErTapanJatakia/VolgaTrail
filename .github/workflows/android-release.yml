@@ -41,8 +41,10 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/volgatrail-release.jks"
+          test -s "$RUNNER_TEMP/volgatrail-release.jks"
           chmod 600 "$RUNNER_TEMP/volgatrail-release.jks"
 
       - name: Run unit tests
@@ -55,15 +57,47 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
           test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
           test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
           gradle assembleRelease
 
-      - name: Upload signed release APK
+      - name: Verify release APK identity, signature, and checksum
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -s "$APK"
+          test -x "$APKANALYZER"
+          test -x "$APKSIGNER"
+
+          APP_ID="$("$APKANALYZER" manifest application-id "$APK")"
+          VERSION_NAME="$("$APKANALYZER" manifest version-name "$APK")"
+          VERSION_CODE="$("$APKANALYZER" manifest version-code "$APK")"
+
+          test "$APP_ID" = "com.volgatrail.app" || { echo "Unexpected APK application ID: $APP_ID"; exit 1; }
+          test "$VERSION_NAME" = "1.0.0" || { echo "Unexpected APK version name: $VERSION_NAME"; exit 1; }
+          test "$VERSION_CODE" = "1" || { echo "Unexpected APK version code: $VERSION_CODE"; exit 1; }
+
+          mkdir -p "$RUNNER_TEMP/volgatrail-release-verification"
+          {
+            echo "applicationId=$APP_ID"
+            echo "versionName=$VERSION_NAME"
+            echo "versionCode=$VERSION_CODE"
+            echo
+            "$APKSIGNER" verify --verbose --print-certs "$APK"
+            echo
+            sha256sum "$APK"
+          } | tee "$RUNNER_TEMP/volgatrail-release-verification/verification.txt"
+
+      - name: Upload signed release APK and verification evidence
         uses: actions/upload-artifact@v4
         with:
           name: VolgaTrail-release-${{ github.ref_name }}
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            ${{ runner.temp }}/volgatrail-release-verification/verification.txt
           if-no-files-found: error
           retention-days: 14
