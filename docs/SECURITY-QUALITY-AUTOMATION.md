@@ -9,13 +9,13 @@
 | Dependency vulnerability scan | Anchore Grype | Syft CycloneDX SBOM | Report-only; SARIF uploaded to GitHub code scanning |
 | Dependency vulnerability scan | Google OSV-Scanner | Same CycloneDX SBOM | Findings uploaded to GitHub code scanning; scanner errors fail CI |
 | Android application static assessment | MobSF | Built debug APK | Report artifact; no score-based merge gate yet |
-| Unit-test coverage | Android Gradle Plugin JaCoCo | Debug JVM/Robolectric tests | Baseline only: 372 / 9,428 executable lines (3.95%); no percentage threshold yet |
+| Unit-test coverage | Android Gradle Plugin JaCoCo | Debug JVM/Robolectric tests | Baseline only: 432 / 11,875 executable lines (3.64%); no percentage threshold yet |
 
 These checks supplement Android Lint, CodeQL, Gitleaks, Dependency Review, compilation, tests, offline-boundary verification, and APK metadata checks.
 
 ## Important scope notes
 
-- JaCoCo currently measures JVM/Robolectric line coverage. The first captured baseline was 3.95%; treat this as a signal to expand tests, not as a release gate. It is not instrumentation or physical-device coverage.
+- JaCoCo currently measures JVM/Robolectric line coverage. The latest successful baseline is 432 / 11,875 executable lines (3.64%); treat this as a signal to expand tests, not as a release gate. It is not instrumentation or physical-device coverage.
 - The CI pipeline builds a debug APK in an independent job so a test/scanner outage does not block delivery of an installable physical-acceptance build. The artifact is a debug build, not the production-signed release APK.
 - Syft inventories the resolved debug runtime classpath copied from Gradle, including transitive runtime artifacts that it can identify. This is a variant-specific dependency inventory, not a full source/build-plugin inventory.
 - Grype and OSV results are advisory during the initial baseline period. Findings must be reviewed for reachability, applicability, and available fixes before introducing merge-blocking severity thresholds.
@@ -39,3 +39,28 @@ The repository is owned by a personal account. GitHub's separate Code Quality ru
 3. Establish the first reliable JaCoCo coverage baseline.
 4. Only then introduce explicit merge-blocking thresholds and update the ruleset's required checks.
 5. Never treat static APK analysis as a replacement for physical-device acceptance or expert review.
+
+
+## Verified scan results — 2026-12-25
+
+The clean-mainline PR #18 pipeline completed successfully on head
+`2c227e8728c8409f0b73abb92b7e3fc3559013e4`:
+
+- Grype SARIF: **0 findings** in the scanned debug runtime SBOM.
+- OSV-Scanner SARIF: **0 findings** in the scanned debug runtime SBOM.
+- CycloneDX SBOM: **49 components** from the resolved debug runtime dependency inventory. The separate Gradle dependency-submission manifest recorded 370 resolved dependency entries; these counts have different scopes and must not be conflated.
+- MobSF: **57/100 static-analysis score**, 0 trackers, 0 detected secrets, and 0 network-security findings. The report contains 3 high-severity and 5 warning entries; these are triage observations, not eight confirmed exploitable vulnerabilities.
+- Android CI: debug and release compilation passed; 180/180 tests passed in each variant; Lint reported 0 errors and 21 warnings; offline-boundary and APK metadata checks passed.
+- CodeQL, Gitleaks, and Dependency Review workflows passed.
+
+### MobSF findings and disposition
+
+The MobSF scan was performed against the **debug APK**, not a production release artifact.
+
+- **Debug certificate** and **debuggable=true** are expected characteristics of this debug APK. They are not acceptable in a production APK; repeat MobSF and certificate verification against the eventual signed release artifact before publication.
+- **minSdk 24** is the project's deliberate Android 7.0 compatibility floor. MobSF recommends API 29 or later as a general security posture. Do not raise minSdk solely to silence this heuristic without an explicit product-support decision.
+- Exported Compose tooling / AndroidX components and the ProfileInstaller receiver appear in the debug manifest analysis. Recheck the release merged manifest before classifying these debug-variant observations as production exposure.
+- MobSF's generic SQLite/raw-query warning was manually reviewed against `LocalTripStore.kt` and `VolgaTrailDatabaseHelper.kt`: query text is static; user-controlled values in filtered queries are supplied as bind arguments; the few interpolated identifiers are drawn from fixed internal table/column allowlists. No user-controlled SQL fragment was identified in the reviewed paths. Retain the scanner warning as a documented manual-review disposition rather than suppressing it globally.
+- MobSF also emitted a hardcoded-information warning mapped to a decompiled `ModuleEntry.java` location. The source-line mapping has not yet been conclusively reconciled; keep this item open for exact source review. Public publisher contact details are intentionally embedded in the app, but that alone does not prove the warning is a secret or that it maps to those constants.
+
+The Grype/OSV zero-result outputs apply only to the scanned SBOM and scanner databases at this run. They do not close repository-wide Dependabot alerts or establish that every one of the previously reported 64 findings is resolved. Reconcile those alerts by unique advisory ID and affected dependency before claiming closure.
