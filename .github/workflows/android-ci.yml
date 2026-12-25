@@ -116,7 +116,18 @@ jobs:
           exit 1
 
       - name: Run Detekt Kotlin static analysis
-        run: ./gradlew --no-daemon --stacktrace :app:detekt
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Detekt attempt $attempt/3"
+            if ./gradlew --no-daemon --stacktrace --max-workers=2 :app:detekt; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Upload Detekt findings to GitHub code scanning
         if: always() && hashFiles('app/build/reports/detekt/detekt.sarif') != ''
