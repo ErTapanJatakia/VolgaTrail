@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.gitlab.arturbosch.detekt")
 }
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -29,6 +30,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Collect JaCoCo coverage for local JVM tests, including Robolectric.
+            enableUnitTestCoverage = true
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
@@ -58,4 +63,27 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+
+detekt {
+    buildUponDefaultConfig = true
+    allRules = false
+    ignoreFailures = true
+    parallel = true
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+        sarif.required.set(true)
+        txt.required.set(false)
+    }
+}
+
+
+// Resolve the complete debug runtime classpath into a workspace directory so
+// Syft/Grype/OSV can inventory Maven artifacts rather than guessing from DEX.
+val copyDebugRuntimeDependencies by tasks.registering(Copy::class) {
+    from(configurations.getByName("debugRuntimeClasspath"))
+    into(layout.buildDirectory.dir("dependency-inventory/debugRuntimeClasspath"))
 }
