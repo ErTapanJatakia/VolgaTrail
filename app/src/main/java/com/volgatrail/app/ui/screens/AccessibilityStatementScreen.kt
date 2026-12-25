@@ -168,8 +168,8 @@ fun AccessibilityStatementScreen(
                 ),
                 tr(
                     english,
-                    "Ручная проверка на реальных устройствах ещё не завершена: полный проход TalkBack, навигация Switch Access, системное увеличение экрана Android, обход фокуса с физической клавиатуры и аппаратные режимы высокой контрастности.",
-                    "Manual verification on physical devices is not yet complete: end-to-end TalkBack walkthrough, Switch Access navigation, Android magnification usability, physical keyboard focus traversal, and hardware high-contrast display modes."
+                    "Базовая проверка приложения на реальном устройстве подтверждена пользователем. Специализированные проверки доступности на физических устройствах ещё не завершены: полный проход TalkBack, навигация Switch Access, системное увеличение экрана Android и обход фокуса с физической клавиатуры.",
+                    "Core physical-device acceptance has been confirmed by the user. Specialised accessibility assessments on physical devices are not yet complete: end-to-end TalkBack walkthrough, Switch Access navigation, Android magnification usability, and physical keyboard focus traversal."
                 )
             )
         ),
@@ -181,8 +181,8 @@ fun AccessibilityStatementScreen(
             paragraphs = listOf(
                 tr(
                     english,
-                    "Автоматические тесты не доказывают полное соответствие WCAG 2.2 AA. Независимая сторонняя сертификация или внешний аудит доступности не проводились. Известные ограничения: ручное тестирование со вспомогательными технологиями ещё требуется, а оригинальный PNG-значок WCAG 2.2 AA Blue ожидает добавления в ресурсы проекта.",
-                    "Automated tests do not prove complete WCAG 2.2 AA conformance. No independent third-party certification or external accessibility audit has been completed. Known limitations: manual assistive-technology testing is still required, and the original blue WCAG 2.2 AA PNG badge artwork is awaiting upload into the project assets."
+                    "Автоматические тесты не доказывают полное соответствие WCAG 2.2 AA. Независимая сторонняя сертификация или внешний аудит доступности не проводились. Известные ограничения: специализированные проверки со вспомогательными технологиями (TalkBack, Switch Access, системное увеличение экрана и обход фокуса с физической клавиатуры) ещё требуются.",
+                    "Automated tests do not prove complete WCAG 2.2 AA conformance. No independent third-party certification or external accessibility audit has been completed. Known limitations: specialised assistive-technology assessments (TalkBack, Switch Access, Android magnification, and physical keyboard focus traversal) are still required."
                 )
             )
         ),
@@ -355,7 +355,7 @@ fun AccessibilityStatementScreen(
                 onOpenWebsite = ::openWebsite
             )
 
-            // Final visual element: Blue WCAG 2.2 AA badge (or honest text caption while asset is pending upload).
+            // Final visual element: original Blue WCAG 2.2 AA badge (design target, not certification).
             Spacer(Modifier.height(8.dp))
             Box(
                 modifier = Modifier

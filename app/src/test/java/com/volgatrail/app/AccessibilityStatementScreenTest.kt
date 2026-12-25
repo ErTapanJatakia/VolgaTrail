@@ -210,6 +210,19 @@ class AccessibilityStatementScreenTest {
         composeRule.onNodeWithTag("accessibility_wcag_final_badge")
             .performScrollTo()
             .assertIsDisplayed()
+        val badgeBounds = composeRule.onNodeWithTag("accessibility_wcag_final_badge").getBoundsInRoot()
+        assertTrue(
+            "Expected Blue WCAG badge image aspect width > height, got ${badgeBounds.right - badgeBounds.left} x ${badgeBounds.bottom - badgeBounds.top}",
+            (badgeBounds.right - badgeBounds.left) > (badgeBounds.bottom - badgeBounds.top)
+        )
+        assertTrue(
+            composeRule.onAllNodes(hasText("awaiting upload", substring = true))
+                .fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            composeRule.onAllNodes(hasText("ожидает добавления", substring = true))
+                .fetchSemanticsNodes().isEmpty()
+        )
 
         composeRule.runOnUiThread { vm.navigateBack() }
         composeRule.waitForIdle()

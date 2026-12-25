@@ -37,8 +37,10 @@ Persisted in app-private `SharedPreferences("volgatrail_appearance", MODE_PRIVAT
 - **Responsive Layout & High Font Scale:** `FlowRow` headers and actions, `BoxWithConstraints` tablet/landscape switching, `NavigationRail` wide layout, `TopAppBar` expanded height scaling above `fontScale > 1.3f`, and single-column theme swatches on compact phones at high font scale.
 - **Reduced Motion:** `VolgaTrailApp.kt` switches `AnimatedContent` to `EnterTransition.None togetherWith ExitTransition.None` when either Android's system reduced-motion setting or the in-app toggle is active.
 
-## 4. WCAG Badge Asset Status (Pending PR #16 Upload)
+## 4. WCAG Badge Asset Status (Integrated from PR #16)
 
-- `assets/branding/` currently contains only `volgatrail_logo_master.png`.
-- Neither `WCAG-2._2-AA-Blue.png` nor `WCAG-2._2-AA-Gold.png` is present in this workspace (and no `.git` metadata directory is present to inspect PR #16).
-- **Policy Followed:** No badge artwork was fabricated or redrawn. Both `BrandedSplashScreen` and `AccessibilityStatementScreen` expose `@DrawableRes wcagBadgeResId: Int? = null` and currently render an honest text-only design-target caption with complete Russian/English accessibility descriptions. Once the user adds the original Blue and Gold PNGs to `assets/branding/` and copies the Blue variant into `app/src/main/res/drawable/`, passing that drawable resource ID activates the image badge immediately.
+- Original unmodified assets retrieved from PR #16 (`ErTapanJatakia-patch-1`, commit `1d90979433c281b0a93e296a503d8a9633589bc6`) and retained in `assets/branding/`:
+  - `assets/branding/WCAG-2._2-AA-Blue.png` (`368 × 130`, SHA-256 `e9ca9c2b3a39228322e0ce8b26570a69ad9179487994199e9045cc542ea77d27`)
+  - `assets/branding/WCAG-2._2-AA-Gold.png` (`368 × 130`, SHA-256 `b2e2ade377cfd0e0ddf244cbe2a66abce61d5bffc0ee113dd38937045f94a531`)
+- The exact unmodified Blue asset is copied to `app/src/main/res/drawable/img_wcag_2_2_aa_blue.png` (identical SHA-256) and passed from `VolgaTrailApp.kt` into both `BrandedSplashScreen` and `AccessibilityStatementScreen` via `wcagBadgeResId = R.drawable.img_wcag_2_2_aa_blue`.
+- Accessible non-certification descriptions are retained (`contentDescription` on the parent clickable splash footer to avoid double TalkBack reading, and on the statement's final badge image). Outdated `"awaiting upload"` copy has been removed.

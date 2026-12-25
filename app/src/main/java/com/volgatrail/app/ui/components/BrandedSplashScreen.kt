@@ -475,7 +475,7 @@ private fun WcagDesignTargetFooter(
             ) {
                 Image(
                     painter = painterResource(id = badgeResId),
-                    contentDescription = description,
+                    contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .height(if (compact) 30.dp else 38.dp)

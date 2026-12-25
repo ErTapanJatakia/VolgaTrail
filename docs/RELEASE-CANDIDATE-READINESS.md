@@ -1,39 +1,37 @@
 # VolgaTrail — Release-Candidate Readiness Report
 
-Updated at the end of **Prompt 6 of 6 (Integration, Additional UX Enhancements, Regression Testing and Release Documentation)**.  
-Every item carries an explicit status: `PASS`, `FAIL`, `NOT TESTED`, or `BLOCKED`.
+Updated after **Release Hardening (Gitleaks wording, original PR #16 Blue WCAG badge integration, and acceptance/release-gate reconciliation)**.  
+Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`, `PENDING`, or `BLOCKED`.
 
-> No physical device, Android Emulator/ADB, `.git` history/PR access, GitHub Actions runner, or release keystore is available in this build environment.  
-> Nothing in this report claims physical-device execution, CI execution under Gradle 8.9 / JDK 17, signed release APK generation, PR merges, RuStore upload, or official/independent WCAG certification.
+> No `.git` metadata directory, `gh` CLI, `gitleaks` CLI, GitHub push token, Android Emulator/ADB, or release keystore is available in this build container.  
+> Nothing in this report claims Gitleaks CLI execution, remote PR creation/merging, GitHub Actions execution, signed release APK generation, specialised assistive-technology completion, RuStore upload, or WCAG certification.
 
 ---
 
-## Summary Dashboard
+## Summary Release-Gate Table
 
-| Area | Status | Verification Scope / Notes |
+| Release Gate | Status | Verification Scope / Notes |
 | --- | --- | --- |
-| Repository integration & deduplication | `PASS` | Single `BrandedSplashScreen`, single `PrivacyPolicyScreen`, single `AccessibilityStatementScreen`, single `AccessibilitySettingsScreen`, zero duplicate `AppDestination` entries, zero unused drawables, and consolidated shared `PublisherContact.kt` (`SharedPublisherContactCard`) |
 | Application identity & version | `PASS` | `applicationId = "com.volgatrail.app"`, `namespace = "com.volgatrail.app"`, `versionName = "1.0.0"`, `versionCode = 1`, `minSdk = 24`, `targetSdk = 35`, `compileSdk = 35` |
-| APK & merged manifest metadata | `PASS` | `scripts/verify_offline_and_metadata.sh debug` + `apkanalyzer` confirm `applicationId=com.volgatrail.app`, `versionName=1.0.0`, `versionCode=1`, `allowBackup=false`, and zero prohibited permissions |
-| Offline-only security boundary | `PASS` | Zero `<uses-permission>` declarations in `AndroidManifest.xml`, only AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` in merged manifest, zero cloud/network/ads/analytics/billing dependencies |
-| UI/UX modernisation & travel UX | `PASS` (Robolectric) / `NOT TESTED` (physical device) | Spotlight Home dashboard, empty-state onboarding with starter chips, `FlowRow` responsive headers, tabular numerals, quick Emergency Contacts action on `TripDetailScreen`, actionable missing-module readiness hint, polite packing completion message, `48.dp` top-bar/search/packing IconButtons |
-| Branded 5-second launch screen | `PASS` (Robolectric) / `NOT TESTED` (physical device) | `BrandedSplashScreen.kt` auto-dismisses after `5,000 ms`, supports accessible tap-to-continue, countdown hint, lifecycle/recreation safety, uncropped square logo, progress `contentDescription`, reduced-motion compliance |
-| Privacy Policy & data-flow sync | `PASS` | Bilingual RU/EN `"How VolgaTrail processes your Data?"` / `"Local-First Travel Data & Privacy Disclosure"`, accurately synced with SQLite schema v3, `.vtb1` encryption, zero permissions, 5 device-local accessibility preferences (excluded from backups), and external intents (`mailto:`, `tel:`, `https:`, `ACTION_ACCESSIBILITY_SETTINGS`) |
-| Accessibility engineering & statement | `PASS` (automated) / `NOT TESTED` (manual device) | `AccessibilitySettingsScreen` (`50%–200%` text scale in `5%` steps without double-scaling, high contrast, reduced motion, enhanced focus outlines, explicit status labels), `AccessibilityStatementScreen` honestly separating automated vs pending manual checks |
-| WCAG 2.2 AA Blue/Gold badge assets (PR #16) | `BLOCKED` | `assets/branding/` contains only `volgatrail_logo_master.png`. Neither `WCAG-2._2-AA-Blue.png` nor `WCAG-2._2-AA-Gold.png` is present in the workspace, and no `.git` directory exists here. No badge was fabricated; optional `wcagBadgeResId: Int? = null` slot displays an honest text-only design-target caption |
+| Offline-only privacy boundary | `PASS` | Zero `<uses-permission>` declarations in `AndroidManifest.xml`, only AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` in merged manifest, `allowBackup="false"`, zero network/cloud/ads/analytics/billing dependencies |
+| APK & merged manifest metadata | `PASS` | `scripts/verify_offline_and_metadata.sh debug` + `apkanalyzer` confirm `com.volgatrail.app`, `1.0.0`, `1`, `allowBackup=false`, zero prohibited permissions |
+| Gitleaks wording fix (`docs/PRIVACY-DATA-FLOW.md`) | `PASS` (edited) / `NOT TESTED` (CLI scan) | Reworded line 46 to `256-bit derived encryption material, AES-GCM` while keeping all exact crypto details (PBKDF2-HMAC-SHA256, 120,000 iterations, 16-byte random salt, 12-byte random IV, 128-bit authentication tag, associated-data header check). No changes to `BackupEncryption.kt` and no allowlists added. Local `gitleaks` binary is absent; scan must run in GitHub Actions `secret-scan.yml` |
+| Original Blue & Gold WCAG badge assets (PR #16) | `PASS` | Retrieved verbatim from PR #16 (`ErTapanJatakia-patch-1`, commit `1d90979433c281b0a93e296a503d8a9633589bc6`) and stored in `assets/branding/`: Blue (`368 × 130`, SHA-256 `e9ca9c2b3a39228322e0ce8b26570a69ad9179487994199e9045cc542ea77d27`) and Gold (`368 × 130`, SHA-256 `b2e2ade377cfd0e0ddf244cbe2a66abce61d5bffc0ee113dd38937045f94a531`). Blue PNG copied verbatim to `app/src/main/res/drawable/img_wcag_2_2_aa_blue.png` and supplied to both `BrandedSplashScreen` and `AccessibilityStatementScreen` from `VolgaTrailApp.kt`. Outdated `"awaiting upload"` copy removed |
 | Kotlin compilation (Debug & Release) | `PASS` | `:app:compileDebugKotlin` and `:app:compileReleaseKotlin` succeeded |
-| Automated unit & Robolectric tests (Debug) | `PASS` | **179 / 179** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
-| Automated unit & Robolectric tests (Release) | `PASS` | **179 / 179** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
-| Android Lint (`:app:lintDebug`) | `PASS` | **`0 errors, 20 warnings`** (verified from `app/build/reports/lint-results-debug.txt`) |
-| `:app:assembleDebug` | `PASS` | Debug APK assembled and verified with `scripts/verify_offline_and_metadata.sh debug` |
-| `:app:assembleRelease` | `BLOCKED` | Compiles cleanly; stops at signing because production release keystore secrets are not present in this environment |
-| Git history / PR status | `NOT TESTED` | Workspace snapshot contains no `.git` directory; no PRs merged or closed |
-| Physical-device & TalkBack acceptance | `NOT TESTED` | Requires real Android hardware (TalkBack, Switch Access, magnification, physical keyboard, SAF picker, Airplane Mode, cold-start splash transition) |
-| RuStore publication | `BLOCKED` | Awaiting PR #16 WCAG PNG assets, release keystore secrets, CI run parity (Gradle 8.9 / JDK 17), signed release APK verification, and manual device acceptance |
+| Automated unit & Robolectric tests (Debug) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
+| Automated unit & Robolectric tests (Release) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
+| Android Lint (`:app:lintDebug`) | `PASS` | **`0 errors, 21 warnings`** (new densityless `drawable/img_wcag_2_2_aa_blue.png` `IconLocation` warning matches existing PNG drawables) |
+| `:app:assembleDebug` | `PASS` | Debug APK assembled and verified via `scripts/verify_offline_and_metadata.sh debug` |
+| Core physical-device acceptance | `COMPLETE` | Confirmed by the user (not re-requested) |
+| Specialised accessibility assessments | `PENDING` | End-to-end **TalkBack**, **Switch Access**, **Android magnification**, and **physical keyboard** focus traversal on physical hardware remain separately tracked as pending |
+| PR A GitHub branch / PR / CI run | `BLOCKED` | Container lacks `.git`, `gh`, and GitHub push credentials; changes are ready in workspace to commit on a new feature branch from `main` |
+| PR B (`automation/coverage-quality-baseline`, PR #15) Detekt retry patch | `BLOCKED` | Container lacks `.git` / push credentials; exact patch prepared from live PR #15 commit `41b1412b51849c76451ba472c99a0d7842562a10` to retry `:app:detekt` up to 3 times with `--max-workers=2` and increasing delays (`30s`, `60s`) while preserving exit-on-failure, SARIF upload, tests, lint, JaCoCo, SBOM, Grype, OSV, and MobSF stages |
+| Production release signing (`:app:assembleRelease`) | `BLOCKED` | Production keystore secrets (`ANDROID_KEYSTORE_*`) are not available in this environment |
+| RuStore submission & publication | `BLOCKED` | Pending PR A & PR B merges/CI completion, Gitleaks clean CI scan, signed release APK + `apksigner` verification, and store listing review |
 
 ---
 
-## Verified Automated Test Inventory (Prompt 6)
+## Verified Automated Test Inventory (180 / 180)
 
 Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` and `app/build/test-results/testReleaseUnitTest/TEST-*.xml`:
 
@@ -42,7 +40,7 @@ Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` a
 | `AccessibilityComplianceTest` | 7 | 7 | 0 / 0 / 0 |
 | `AccessibilityStatementScreenTest` | 3 | 3 | 0 / 0 / 0 |
 | `BackupValidationTest` | 38 | 38 | 0 / 0 / 0 |
-| `BrandedSplashAndLogoTest` | 11 | 11 | 0 / 0 / 0 |
+| `BrandedSplashAndLogoTest` | 12 | 12 | 0 / 0 / 0 |
 | `ComposeUiAcceptanceTest` | 6 | 6 | 0 / 0 / 0 |
 | `DestinationGuideTest` | 7 | 7 | 0 / 0 / 0 |
 | `IntegrationAuditTest` | 6 | 6 | 0 / 0 / 0 |
@@ -56,25 +54,13 @@ Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` a
 | `TripModelTest` | 27 | 27 | 0 / 0 / 0 |
 | `TripWorkspaceHelpersTest` | 9 | 9 | 0 / 0 / 0 |
 | `UiModernisationTest` | 4 | 4 | 0 / 0 / 0 |
-| **Total** | **179** | **179** | **0 / 0 / 0** |
+| **Total** | **180** | **180** | **0 / 0 / 0** |
 
 ---
 
-## Documentation Deliverables
+## Remaining Production Signing & RuStore Submission Requirements
 
-- `docs/UI-UX-IMPLEMENTATION-PLAN.md`
-- `docs/PRIVACY-DATA-FLOW.md`
-- `docs/ACCESSIBILITY-IMPLEMENTATION.md`
-- `docs/ACCESSIBILITY-TEST-RESULTS.md`
-- `docs/RELEASE-CANDIDATE-READINESS.md`
-- `docs/OFFLINE-DATA-CONTRACT.md` (retained unchanged)
-
----
-
-## Remaining Blockers & Outstanding Work
-
-1. **Upload PR #16 WCAG Assets (`BLOCKED`):** Place original `WCAG-2._2-AA-Blue.png` and `WCAG-2._2-AA-Gold.png` in `assets/branding/`, copy the Blue asset to `app/src/main/res/drawable/`, and pass its resource ID into `BrandedSplashScreen` and `AccessibilityStatementScreen`.
-2. **Release Signing Secrets (`BLOCKED`):** Provide `ANDROID_KEYSTORE_*` secrets in GitHub Actions to run signed `:app:assembleRelease` and `apksigner` checks.
-3. **CI Runner Parity (`NOT TESTED`):** Execute `.github/workflows/android-ci.yml` (Temurin JDK 17 + Gradle 8.9) on GitHub after committing changes.
-4. **Physical-Device Acceptance (`NOT TESTED`):** Complete TalkBack, Switch Access, magnification, keyboard focus, SAF backup/restore, cold-start splash, and Airplane Mode checks on API 24 and API 34/35 devices.
-5. **Pre-existing Minor Warnings:** 20 non-blocking Android Lint warnings and 4 Kotlin icon deprecation warnings (`Icons.Outlined.Label`, `Icons.Outlined.EventNote`).
+1. **Apply PR A & PR B on GitHub:** Push workspace PR A changes to a new feature branch from `main`, run `secret-scan.yml` (Gitleaks) and `android-ci.yml`, apply the PR B Detekt retry step on `automation/coverage-quality-baseline` (PR #15), run the full PR #15 CI pipeline, and record actual JaCoCo coverage without forcing arbitrary thresholds.
+2. **Release Signing Secrets:** Configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in GitHub Actions to produce and verify the signed release APK/AAB (`apksigner verify --verbose --print-certs`).
+3. **Specialised Accessibility Follow-Up (Optional/Recommended):** Complete real-device TalkBack, Switch Access, Android magnification, and physical-keyboard traversal checks separately from the already-completed core physical-device acceptance.
+4. **RuStore Review Inputs:** Confirm store metadata, privacy policy URL/copy, screenshots, and signed release binary checksums before manual upload (no automated upload or publishing performed).

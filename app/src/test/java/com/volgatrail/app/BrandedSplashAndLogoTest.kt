@@ -407,4 +407,33 @@ class BrandedSplashAndLogoTest {
             }
         }
     }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-mdpi")
+    fun wcagBlueBadgeAssetResolvesAndRendersInCompactLandscapeAnd200PercentScale() {
+        val context = RuntimeEnvironment.getApplication()
+        val drawable = ContextCompat.getDrawable(context, R.drawable.img_wcag_2_2_aa_blue) as? BitmapDrawable
+        assertTrue("Expected BitmapDrawable for R.drawable.img_wcag_2_2_aa_blue", drawable != null)
+        assertEquals(368, drawable!!.bitmap.width)
+        assertEquals(130, drawable.bitmap.height)
+
+        RuntimeEnvironment.setFontScale(2.0f)
+        launchPausedAtSplash {
+            val splashNode = composeRule.onNodeWithTag("branded_splash_screen")
+            val badgeNode = composeRule.onNodeWithTag("branded_splash_wcag_badge", useUnmergedTree = true)
+            val footerNode = composeRule.onNodeWithTag("branded_splash_wcag_footer", useUnmergedTree = true)
+            splashNode.assertIsDisplayed()
+            footerNode.assertIsDisplayed()
+            badgeNode.assertIsDisplayed()
+
+            val badgeBounds = badgeNode.getBoundsInRoot()
+            val badgeWidth = badgeBounds.right - badgeBounds.left
+            val badgeHeight = badgeBounds.bottom - badgeBounds.top
+            assertTrue("Expected Blue WCAG badge width > height, got $badgeWidth x $badgeHeight", badgeWidth > badgeHeight)
+            assertTrue("Expected Blue WCAG badge height >= 24dp, got $badgeHeight", badgeHeight >= 24.dp)
+
+            val expectedRuDesc = wcagBadgeAccessibilityDescription(english = false)
+            composeRule.onNode(hasContentDescription(expectedRuDesc)).assertIsDisplayed()
+        }
+    }
 }

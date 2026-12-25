@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.volgatrail.app.R
 import com.volgatrail.app.expensesForTrip
 import com.volgatrail.app.ui.components.BrandedSplashScreen
 import com.volgatrail.app.ui.components.ConfirmDeleteTripDialog
@@ -295,7 +296,8 @@ fun VolgaTrailApp(
                             english = state.english,
                             onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
                             onNotify = viewModel::showInfoMessage,
-                            onBack = viewModel::navigateBack
+                            onBack = viewModel::navigateBack,
+                            wcagBadgeResId = R.drawable.img_wcag_2_2_aa_blue
                         )
                         AppDestination.ACCESSIBILITY_SETTINGS -> AccessibilitySettingsScreen(
                             english = state.english,
@@ -498,6 +500,7 @@ fun VolgaTrailApp(
             initialElapsedMillis = splashElapsedMillis,
             onElapsedMillisChange = { splashElapsedMillis = it },
             reducedMotion = reducedMotion,
+            wcagBadgeResId = R.drawable.img_wcag_2_2_aa_blue,
             onDismiss = { showSplash = false },
             onOpenAccessibilityStatement = {
                 showSplash = false

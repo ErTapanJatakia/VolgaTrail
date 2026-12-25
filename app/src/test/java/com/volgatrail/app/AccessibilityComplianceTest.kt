@@ -466,8 +466,17 @@ class AccessibilityComplianceTest {
                 .fetchSemanticsNodes().isNotEmpty()
         )
         assertTrue(
-            composeRule.onAllNodes(hasText("Manual verification on physical devices is not yet complete", substring = true))
+            composeRule.onAllNodes(hasText("Core physical-device acceptance has been confirmed", substring = true))
                 .fetchSemanticsNodes().isNotEmpty()
+        )
+        assertTrue(
+            composeRule.onAllNodes(hasText("Specialised accessibility assessments on physical devices are not yet complete", substring = true))
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        composeRule.onNodeWithTag("accessibility_section_5").performScrollTo()
+        assertTrue(
+            composeRule.onAllNodes(hasText("awaiting upload", substring = true))
+                .fetchSemanticsNodes().isEmpty()
         )
 
         // Confirm badge stays below publisher contact card.

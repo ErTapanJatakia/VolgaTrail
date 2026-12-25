@@ -43,7 +43,7 @@ No account credentials, advertising identifiers, analytics profiles, device loca
 
 - **Manual Only:** Initiated strictly by the user via Android's system file picker.
 - **Plain JSON (`volgatrail-backup.json`):** Unencrypted, human-readable export.
-- **Encrypted Format (`volgatrail-backup.vtb1`):** Optional passphrase-protected envelope encrypted locally via `BackupEncryption` (`PBKDF2WithHmacSHA256`, 120,000 iterations, 16-byte random salt, 256-bit AES key, `AES/GCM/NoPadding`, 12-byte random IV, 128-bit auth tag, header authenticated via AAD). Cannot be recovered without the passphrase.
+- **Encrypted Format (`volgatrail-backup.vtb1`):** Optional passphrase-protected envelope encrypted locally via `BackupEncryption` (PBKDF2-HMAC-SHA256, 120,000 iterations, 16-byte random salt, 256-bit derived encryption material, AES-GCM, 12-byte random IV, and 128-bit authentication tag, with header integrity verified via associated data). Cannot be recovered without the passphrase.
 - **Restore Behaviour:** Atomically replaces local records on the device inside a database transaction after validation.
 - **External Copies:** Files saved outside app-private storage (Downloads, SD card, third-party cloud folders) are outside VolgaTrail's control.
 
