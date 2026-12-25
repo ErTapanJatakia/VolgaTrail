@@ -1,9 +1,9 @@
 # VolgaTrail — Release-Candidate Readiness Report
 
-Updated after **Release Hardening (Gitleaks wording, original PR #16 Blue WCAG badge integration, and acceptance/release-gate reconciliation)**.  
+Updated after **Release Hardening and clean-mainline quality/security pipeline validation (PR #18)**.  
 Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`, `PENDING`, or `BLOCKED`.
 
-> Live GitHub verification: commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c` is on `main`; its Gitleaks, Android CI, CodeQL, and Gradle dependency-submission workflows have all passed. Core physical-device acceptance is complete per user confirmation. The quality-baseline pipeline is being ported from the diverged PR #15 branch onto a clean branch based on current `main`; the new pull request's CI must pass before the scanners/coverage baseline can be accepted. No production release signing, RuStore upload, publication, or WCAG certification is claimed.
+> Live GitHub verification: commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c` remains on `main`. PR #18 head `2c227e8728c8409f0b73abb92b7e3fc3559013e4` passed Android CI run `51818664491`, CodeQL run `51818664455`, Gitleaks run `51818664497`, and Dependency Review run `51818664424`. Debug and release each passed 180/180 tests; offline-boundary and APK metadata verification passed; Grype and OSV returned zero findings for the scanned debug runtime SBOM; MobSF completed against the debug APK. PR #18 remains open and unmerged. Core physical-device acceptance is complete per user confirmation. No production release signing, RuStore upload, publication, or WCAG certification is claimed.
 
 ---
 
@@ -20,11 +20,13 @@ Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`,
 | Automated unit & Robolectric tests (Debug) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
 | Automated unit & Robolectric tests (Release) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
 | Android Lint (`:app:lintDebug`) | `PASS` | **`0 errors, 21 warnings`** (new densityless `drawable/img_wcag_2_2_aa_blue.png` `IconLocation` warning matches existing PNG drawables) |
+| JaCoCo debug JVM/Robolectric line coverage | `BASELINE — LOW` | **432 / 11,875 executable lines (3.64%)**. Report generated and inspected; expand meaningful tests before considering a threshold. Not a physical-device coverage metric. |
 | `:app:assembleDebug` | `PASS` | Debug APK assembled and verified via `scripts/verify_offline_and_metadata.sh debug` |
+| MobSF debug APK assessment | `TRIAGED — DEBUG ONLY` | Score 57/100; 0 trackers, 0 detected secrets, 0 network findings. High items include debug signing/debuggable flags expected in the debug APK and the deliberate minSdk 24 compatibility floor. Generic SQLite warning reviewed against static SQL and bind arguments; hardcoded-information warning remains open for source-line reconciliation. Repeat against signed release APK. |
 | Core physical-device acceptance | `COMPLETE` | Confirmed by the user (not re-requested) |
 | Specialised accessibility assessments | `PENDING` | End-to-end **TalkBack**, **Switch Access**, **Android magnification**, and **physical keyboard** focus traversal on physical hardware remain separately tracked as pending |
 | PR A implementation | `COMPLETE — committed directly to main` | Commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c`; no separate PR A was created |
-| Quality/security pipeline integration | `IN PROGRESS — clean mainline port` | PR #15's branch diverged from current `main` and GitHub reported merge conflicts; the Detekt retry, JaCoCo, SBOM, Grype, OSV, and MobSF workflow is being reapplied on a clean branch based on current `main`. No fresh run has validated it yet |
+| Quality/security pipeline integration | `PASS — PR #18 checks` | PR #18 head `2c227e8728c8409f0b73abb92b7e3fc3559013e4`: Android CI, CodeQL, Gitleaks, and Dependency Review passed. PR remains open/unmerged pending review and disposition of remaining PRs. |
 | Production release signing (`:app:assembleRelease`) | `BLOCKED` | Production keystore secrets (`ANDROID_KEYSTORE_*`) are not available in this environment |
 | RuStore submission & publication | `BLOCKED` | Pending PR #15 review/merge, production-signed APK + `apksigner` verification, final release audit, and store listing review |
 
@@ -59,7 +61,7 @@ Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` a
 
 ## Remaining Production Signing & RuStore Submission Requirements
 
-1. **Quality pipeline validation:** Run the clean-mainline quality/security PR; confirm Detekt succeeds, downstream tests/scans execute, and record actual JaCoCo coverage without forcing arbitrary thresholds. Main's Android CI, CodeQL, and Gitleaks have already passed for commit `a771e2c`.
+1. **Quality pipeline review:** PR #18's clean-mainline Android CI, CodeQL, Gitleaks, and Dependency Review checks passed. Review the uploaded reports and finish the remaining source-level MobSF warning disposition; keep coverage at a measured 3.64% baseline with no arbitrary threshold.
 2. **Release Signing Secrets:** Configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in GitHub Actions to produce and verify the signed release APK/AAB (`apksigner verify --verbose --print-certs`).
 3. **Specialised Accessibility Follow-Up (Optional/Recommended):** Complete real-device TalkBack, Switch Access, Android magnification, and physical-keyboard traversal checks separately from the already-completed core physical-device acceptance.
 4. **RuStore Review Inputs:** Confirm store metadata, privacy policy URL/copy, screenshots, and signed release binary checksums before manual upload (no automated upload or publishing performed).
