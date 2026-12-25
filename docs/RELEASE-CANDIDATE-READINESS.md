@@ -26,7 +26,7 @@ Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`,
 | Core physical-device acceptance | `COMPLETE` | Confirmed by the user (not re-requested) |
 | Specialised accessibility assessments | `PENDING` | End-to-end **TalkBack**, **Switch Access**, **Android magnification**, and **physical keyboard** focus traversal on physical hardware remain separately tracked as pending |
 | PR A implementation | `COMPLETE — committed directly to main` | Commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c`; no separate PR A was created |
-| Quality/security pipeline integration | `BASELINE PASS — toolchain revalidation pending` | PR #18 baseline head `2c227e8728c8409f0b73abb92b7e3fc3559013e4`: Android CI, CodeQL, Gitleaks, and Dependency Review passed. A coordinated Gradle 8.14.8 / AGP 8.13.2 / Kotlin 2.5.0 upgrade is now on the PR branch and requires a fresh full validation before merge. |
+| Quality/security pipeline integration | `BASELINE PASS — toolchain revalidation pending` | PR #18 baseline head `2c227e8728c8409f0b73abb92b7e3fc3559013e4`: Android CI, CodeQL, Gitleaks, and Dependency Review passed. A coordinated Gradle 8.14.8 / AGP 8.13.2 toolchain is on the PR branch. Kotlin is pinned at 2.4.21 because the current CodeQL extractor rejects Kotlin 2.5.0 (supports versions below 2.4.30); the Kotlin 2.4.21 compatibility set is undergoing fresh CI validation. |
 | Production release signing (`:app:assembleRelease`) | `BLOCKED` | Production keystore secrets (`ANDROID_KEYSTORE_*`) are not available in this environment |
 | RuStore submission & publication | `BLOCKED` | Pending PR #18 review/merge, production-signed APK + `apksigner` verification, final release audit, specialised accessibility review, and store listing review |
 
@@ -61,7 +61,7 @@ Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` a
 
 ## Remaining Production Signing & RuStore Submission Requirements
 
-1. **Quality pipeline review:** PR #18's clean-mainline Android CI, CodeQL, Gitleaks, and Dependency Review checks passed. Review the uploaded reports and finish the remaining source-level MobSF warning disposition; keep coverage at a measured 3.64% baseline with no arbitrary threshold.
+1. **Quality pipeline review:** PR #18's clean-mainline baseline Android CI, CodeQL, Gitleaks, and Dependency Review checks passed. A later Kotlin 2.5.0 upgrade compiled and passed Android CI but failed CodeQL extraction because the current CodeQL bundle does not yet support Kotlin 2.5.0; Kotlin is now pinned at 2.4.21 pending fresh CodeQL and Android CI validation. Review the uploaded reports and finish the remaining source-level MobSF warning disposition; keep coverage at a measured 3.64% baseline with no arbitrary threshold.
 2. **Release Signing Secrets:** Configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in GitHub Actions to produce and verify the signed release APK/AAB (`apksigner verify --verbose --print-certs`).
 3. **Specialised Accessibility Follow-Up (Optional/Recommended):** Complete real-device TalkBack, Switch Access, Android magnification, and physical-keyboard traversal checks separately from the already-completed core physical-device acceptance.
 4. **RuStore Review Inputs:** Confirm store metadata, privacy policy URL/copy, screenshots, and signed release binary checksums before manual upload (no automated upload or publishing performed).
