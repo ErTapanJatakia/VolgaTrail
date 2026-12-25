@@ -279,13 +279,16 @@ jobs:
       - name: Download and validate resolved Gradle build dependency graph
         env:
           GH_TOKEN: ${{ github.token }}
+          # pull_request workflows check out a synthetic merge commit. The
+          # dependency-submission workflow indexes the PR head commit instead.
+          DEPENDENCY_GRAPH_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
           run_id=""
           for attempt in $(seq 1 60); do
-            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=100")"
-            run_id="$(printf '%s' "$runs" | jq -r --arg sha "$GITHUB_SHA" '
+            runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$DEPENDENCY_GRAPH_SHA&per_page=100")"
+            run_id="$(printf '%s' "$runs" | jq -r --arg sha "$DEPENDENCY_GRAPH_SHA" '
               [.workflow_runs[] | select(
                 .event == "dynamic" and
                 .name == "Automatic Dependency Submission (Gradle)" and
@@ -323,7 +326,7 @@ jobs:
           python3 scripts/gradle_dependency_graph_to_cyclonedx.py \
             --input "$manifest" \
             --output app/build/reports/sbom/volgatrail-gradle-build-dependencies.cdx.json \
-            --expected-sha "$GITHUB_SHA"
+            --expected-sha "$DEPENDENCY_GRAPH_SHA"
 
       - name: Scan Gradle build dependency graph with Grype
         uses: anchore/scan-action@v7
