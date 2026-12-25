@@ -3,7 +3,7 @@
 Updated after **Release Hardening and clean-mainline quality/security pipeline validation (PR #18)**.  
 Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`, `PENDING`, or `BLOCKED`.
 
-> Live GitHub verification: commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c` remains on `main`. PR #18 head `2c227e8728c8409f0b73abb92b7e3fc3559013e4` passed Android CI run `51818664491`, CodeQL run `51818664455`, Gitleaks run `51818664497`, and Dependency Review run `51818664424`. Debug and release each passed 180/180 tests; offline-boundary and APK metadata verification passed; Grype and OSV returned zero findings for the scanned debug runtime SBOM; MobSF completed against the debug APK. PR #18 remains open and unmerged. Core physical-device acceptance is complete per user confirmation. No production release signing, RuStore upload, publication, or WCAG certification is claimed.
+> Live GitHub verification: commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c` remains on `main`. PR #18 head `0413b34ee1e3cb151ea438a37ec2567d0e2904e4` passed Android CI run `51822581469`, CodeQL run `51822581484`, Gitleaks run `51822581471`, and Dependency Review run `51822581541`. Debug and release each passed 180/180 tests; offline-boundary and APK metadata verification passed; Grype and OSV returned zero findings for the 28-component debug runtime SBOM; MobSF completed against the debug APK. The later PR #18 head `467a5c8ad33a10cdcba39b5dfe4e665b28938694` adds non-mutating plaintext/encrypted backup preview and its regression test; fresh validation for that change is pending. PR #18 remains open and unmerged. Core physical-device acceptance is complete per user confirmation. No production release signing, RuStore upload, publication, or WCAG certification is claimed.
 
 ---
 
@@ -20,13 +20,13 @@ Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`,
 | Automated unit & Robolectric tests (Debug) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
 | Automated unit & Robolectric tests (Release) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
 | Android Lint (`:app:lintDebug`) | `PASS` | **`0 errors, 21 warnings`** (new densityless `drawable/img_wcag_2_2_aa_blue.png` `IconLocation` warning matches existing PNG drawables) |
-| JaCoCo debug JVM/Robolectric line coverage | `BASELINE — LOW` | **432 / 11,875 executable lines (3.64%)**. Report generated and inspected; expand meaningful tests before considering a threshold. Not a physical-device coverage metric. |
+| JaCoCo debug JVM/Robolectric line coverage | `BASELINE — LOW` | **430 / 11,541 executable lines (3.73%)**. Report generated and inspected; expand meaningful tests before considering a threshold. Not a physical-device coverage metric. |
 | `:app:assembleDebug` | `PASS` | Debug APK assembled and verified via `scripts/verify_offline_and_metadata.sh debug` |
-| MobSF debug APK assessment | `TRIAGED — DEBUG ONLY` | Score 57/100; 0 trackers, 0 detected secrets, 0 network findings. High items include debug signing/debuggable flags expected in the debug APK and the deliberate minSdk 24 compatibility floor. Generic SQLite warning reviewed against static SQL and bind arguments; hardcoded-information warning remains open for source-line reconciliation. Repeat against signed release APK. |
+| MobSF debug APK assessment | `TRIAGED — DEBUG ONLY` | Latest report: 0 trackers; manifest analysis 2 high / 3 warning, code analysis 0 high / 2 warning. High observations include debug-only `debuggable=true` and the deliberate minSdk 24 compatibility floor; AndroidX/Compose exported components and ProfileInstaller warnings need release-manifest recheck. Generic SQLite raw-query warning reviewed against static SQL and bind arguments; hardcoded-information warning remains open for source-line reconciliation. No security score was reported in this run. Repeat against signed release APK. |
 | Core physical-device acceptance | `COMPLETE` | Confirmed by the user (not re-requested) |
 | Specialised accessibility assessments | `PENDING` | End-to-end **TalkBack**, **Switch Access**, **Android magnification**, and **physical keyboard** focus traversal on physical hardware remain separately tracked as pending |
 | PR A implementation | `COMPLETE — committed directly to main` | Commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c`; no separate PR A was created |
-| Quality/security pipeline integration | `BASELINE PASS — toolchain revalidation pending` | PR #18 baseline head `2c227e8728c8409f0b73abb92b7e3fc3559013e4`: Android CI, CodeQL, Gitleaks, and Dependency Review passed. A coordinated Gradle 8.14.8 / AGP 8.13.2 toolchain is on the PR branch. Kotlin is pinned at 2.4.21 because the current CodeQL extractor rejects Kotlin 2.5.0 (supports versions below 2.4.30); the Kotlin 2.4.21 compatibility set is undergoing fresh CI validation. |
+| Quality/security pipeline integration | `BASELINE PASS — latest feature revalidation pending` | PR #18 head `0413b34ee1e3cb151ea438a37ec2567d0e2904e4`: Android CI, CodeQL, Gitleaks, and Dependency Review all passed on Gradle 8.14.8 / AGP 8.13.2 / Kotlin 2.4.21. A later head adds non-mutating backup-preview APIs and a regression test; its Android CI and CodeQL revalidation is pending. |
 | Production release signing (`:app:assembleRelease`) | `BLOCKED` | Production keystore secrets (`ANDROID_KEYSTORE_*`) are not available in this environment |
 | RuStore submission & publication | `BLOCKED` | Pending PR #18 review/merge, production-signed APK + `apksigner` verification, final release audit, specialised accessibility review, and store listing review |
 
@@ -61,7 +61,23 @@ Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` a
 
 ## Remaining Production Signing & RuStore Submission Requirements
 
-1. **Quality pipeline review:** PR #18's clean-mainline baseline Android CI, CodeQL, Gitleaks, and Dependency Review checks passed. A later Kotlin 2.5.0 upgrade compiled and passed Android CI but failed CodeQL extraction because the current CodeQL bundle does not yet support Kotlin 2.5.0; Kotlin is now pinned at 2.4.21 pending fresh CodeQL and Android CI validation. Review the uploaded reports and finish the remaining source-level MobSF warning disposition; keep coverage at a measured 3.64% baseline with no arbitrary threshold.
+1. **Quality pipeline review:** PR #18 head `0413b34ee1e3cb151ea438a37ec2567d0e2904e4` passed Android CI, CodeQL, Gitleaks and Dependency Review on Gradle 8.14.8 / AGP 8.13.2 / Kotlin 2.4.21. The follow-up backup-preview commit is awaiting fresh validation. Review the uploaded reports and finish the remaining source-level MobSF warning disposition; keep coverage at a measured 3.73% baseline with no arbitrary threshold.
 2. **Release Signing Secrets:** Configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in GitHub Actions to produce and verify the signed release APK/AAB (`apksigner verify --verbose --print-certs`).
 3. **Specialised Accessibility Follow-Up (Optional/Recommended):** Complete real-device TalkBack, Switch Access, Android magnification, and physical-keyboard traversal checks separately from the already-completed core physical-device acceptance.
 4. **RuStore Review Inputs:** Confirm store metadata, privacy policy URL/copy, screenshots, and signed release binary checksums before manual upload (no automated upload or publishing performed).
+
+
+## Follow-up implementation — backup preview
+
+PR #18 adds `LocalTripStore.previewBackup(InputStream)` and
+`LocalTripStore.previewEncryptedBackup(InputStream, CharArray)`. Both reuse the
+current strict parser and checksum/schema validation but skip the database
+replacement transaction. Encrypted preview continues to use the existing
+`VTB1` envelope; it does not adopt PR #4's incompatible `VGBK` format or
+its different KDF defaults. Input, encrypted-envelope, and decrypted plaintext
+buffers are wiped after use.
+
+A Robolectric regression test verifies that plaintext and encrypted preview
+return import counts while preserving the pre-existing trip records, language
+preference, and database-integrity report. The code and test are committed on
+PR #18, but fresh CI validation is required before marking this item PASS.
