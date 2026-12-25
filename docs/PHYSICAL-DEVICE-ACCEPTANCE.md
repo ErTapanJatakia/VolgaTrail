@@ -1,7 +1,5 @@
 # VolgaTrail physical-device acceptance checklist
 
-# VolgaTrail physical-device acceptance checklist
-
 Core physical-device acceptance has been confirmed complete by the user, including the current branding, splash, launcher icon, layout/system-bar behaviour and device checks. Do not re-request those checks unless a new defect or materially changed build requires it. The debug APK remains a test artifact and is not suitable for RuStore distribution.
 
 ## Core physical-device acceptance
@@ -13,6 +11,9 @@ Core physical-device acceptance has been confirmed complete by the user, includi
 | Check | Expected result | Result |
 |---|---|---|
 | TalkBack | Logical traversal order, meaningful labels, dialog announcements and no inaccessible actions | PENDING specialised assessment |
+| Switch Access | Primary actions are discoverable and operable through switch scanning | PENDING specialised assessment |
+| Android magnification | Magnified content remains navigable without obscuring essential actions | PENDING specialised assessment |
+| Physical keyboard | Focus order, visible focus indicator, and activation work without touch | PENDING specialised assessment |
 | Large text | 200% system font scale; no clipped critical content or inaccessible actions | Core layout acceptance complete; specialised review pending |
 | Compact display | Small phone viewport; dialogs, buttons and bottom actions remain reachable | Core acceptance complete |
 | Landscape/tablet | Layout adapts without overlap, hidden controls or excessive blank areas | Core acceptance complete |
