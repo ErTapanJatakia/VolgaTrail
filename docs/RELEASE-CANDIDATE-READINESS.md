@@ -26,9 +26,9 @@ Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`,
 | Core physical-device acceptance | `COMPLETE` | Confirmed by the user (not re-requested) |
 | Specialised accessibility assessments | `PENDING` | End-to-end **TalkBack**, **Switch Access**, **Android magnification**, and **physical keyboard** focus traversal on physical hardware remain separately tracked as pending |
 | PR A implementation | `COMPLETE — committed directly to main` | Commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c`; no separate PR A was created |
-| Quality/security pipeline integration | `PASS — PR #18 checks` | PR #18 head `2c227e8728c8409f0b73abb92b7e3fc3559013e4`: Android CI, CodeQL, Gitleaks, and Dependency Review passed. PR remains open/unmerged pending review and disposition of remaining PRs. |
+| Quality/security pipeline integration | `BASELINE PASS — toolchain revalidation pending` | PR #18 baseline head `2c227e8728c8409f0b73abb92b7e3fc3559013e4`: Android CI, CodeQL, Gitleaks, and Dependency Review passed. A coordinated Gradle 8.14.8 / AGP 8.13.2 / Kotlin 2.5.0 upgrade is now on the PR branch and requires a fresh full validation before merge. |
 | Production release signing (`:app:assembleRelease`) | `BLOCKED` | Production keystore secrets (`ANDROID_KEYSTORE_*`) are not available in this environment |
-| RuStore submission & publication | `BLOCKED` | Pending PR #15 review/merge, production-signed APK + `apksigner` verification, final release audit, and store listing review |
+| RuStore submission & publication | `BLOCKED` | Pending PR #18 review/merge, production-signed APK + `apksigner` verification, final release audit, specialised accessibility review, and store listing review |
 
 ---
 
