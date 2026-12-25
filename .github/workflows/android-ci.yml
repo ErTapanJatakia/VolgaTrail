@@ -9,16 +9,65 @@ on:
 
 permissions:
   contents: read
+  security-events: write
 
 concurrency:
   group: volgatrail-android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # This independent lane always produces an installable debug APK for physical
+  # acceptance, even if a separate static-analysis or test lane encounters an
+  # external scanner outage or transient dependency-repository throttling.
+  device-test-apk:
+    name: Build installable debug APK for physical acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v3
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 cmdline-tools;latest
+
+      - name: Reassert JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Assemble installable debug APK
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify debug APK identity and offline boundary
+        run: |
+          chmod +x scripts/verify_offline_and_metadata.sh
+          ./scripts/verify_offline_and_metadata.sh debug app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload physical-acceptance APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VolgaTrail-physical-acceptance-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
   verify:
     name: Build, test, lint, offline-boundary and metadata verification
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,11 +98,43 @@ jobs:
       - name: Verify Java runtime
         run: java -version
 
+      # Maven Central can intermittently return HTTP 429 on hosted runners.
+      # Retry the dependency-resolving compile as a whole; successful downloads
+      # remain in Gradle's cache for the subsequent test/lint/scanner tasks.
       - name: Compile debug and release Kotlin
-        run: ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin :app:compileReleaseKotlin
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Kotlin compilation attempt $attempt/3"
+            if ./gradlew --no-daemon --stacktrace --max-workers=2 :app:compileDebugKotlin :app:compileReleaseKotlin; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
-      - name: Run Android Lint
-        run: ./gradlew --no-daemon --stacktrace :app:lintDebug
+      - name: Run Detekt Kotlin static analysis
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Detekt attempt $attempt/3"
+            if ./gradlew --no-daemon --stacktrace --max-workers=2 :app:detekt; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
+
+      - name: Upload Detekt findings to GitHub code scanning
+        if: always() && hashFiles('app/build/reports/detekt/detekt.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: app/build/reports/detekt/detekt.sarif
+          category: detekt-kotlin
 
       - name: Run debug unit and Robolectric tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
@@ -61,8 +142,195 @@ jobs:
       - name: Run release unit and Robolectric tests
         run: ./gradlew --no-daemon --stacktrace :app:testReleaseUnitTest
 
+      # Run lint after tests so Robolectric's runtime dependencies are already
+      # resolved; retry transient Maven Central throttling without hiding real lint errors.
+      - name: Run Android Lint
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Android Lint attempt $attempt/3"
+            if ./gradlew --no-daemon --stacktrace :app:lintDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
+
+      - name: Generate JaCoCo unit-test coverage
+        run: ./gradlew --no-daemon --stacktrace :app:createDebugUnitTestCoverageReport
+
+      - name: Summarize JaCoCo line coverage
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("app/build/reports/coverage/test/debug/report.xml")
+          if not report.is_file():
+              message = (
+                  "## JaCoCo unit-test coverage\n\n"
+                  "- Report not generated because an earlier build or test step did not complete.\n"
+              )
+              print(message)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+                  stream.write(message)
+              raise SystemExit(0)
+
+          root = ET.parse(report).getroot()
+          counters = {node.attrib.get("type"): node.attrib for node in root.findall("counter")}
+          line = counters.get("LINE")
+          if not line:
+              raise SystemExit("Required JaCoCo LINE counter is missing.")
+
+          covered = int(line.get("covered", "0"))
+          missed = int(line.get("missed", "0"))
+          total = covered + missed
+          if total == 0:
+              raise SystemExit("JaCoCo report contains no executable lines.")
+
+          percent = covered / total * 100.0
+          summary = (
+              "## JaCoCo unit-test coverage\n\n"
+              f"- Executable lines covered: **{covered:,} / {total:,}**\n"
+              f"- Line coverage: **{percent:.2f}%**\n"
+              "- Scope: debug JVM unit tests, including Robolectric. This is not physical-device coverage.\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write(summary)
+          PY
+
       - name: Assemble debug APK
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Resolve debug runtime dependencies for SBOM
+        run: ./gradlew --no-daemon --stacktrace :app:copyDebugRuntimeDependencies
+
+      - name: Prepare security report directories
+        run: mkdir -p app/build/reports/sbom app/build/reports/grype app/build/reports/mobsf
+
+      - name: Generate CycloneDX SBOM for debug runtime dependencies
+        uses: anchore/sbom-action@v0
+        with:
+          path: app/build/dependency-inventory/debugRuntimeClasspath
+          format: cyclonedx-json
+          output-file: app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Validate generated SBOM
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json")
+          if not path.is_file():
+              raise SystemExit("CycloneDX SBOM was not generated.")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          components = data.get("components", [])
+          if not components:
+              raise SystemExit("CycloneDX SBOM contains no components; refusing to publish an empty inventory.")
+          print(f"CycloneDX SBOM validated: {len(components)} components")
+          PY
+
+      - name: Scan debug runtime dependency SBOM with Grype
+        uses: anchore/scan-action@v7
+        with:
+          sbom: app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json
+          fail-build: false
+          output-format: sarif
+          output-file: app/build/reports/grype/volgatrail-debug-grype.sarif
+          cache-db: true
+
+      - name: Upload Grype findings to GitHub code scanning
+        if: always() && hashFiles('app/build/reports/grype/volgatrail-debug-grype.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: app/build/reports/grype/volgatrail-debug-grype.sarif
+          category: grype-android-apk
+
+      - name: Scan runtime dependency SBOM with OSV Scanner
+        shell: bash
+        run: |
+          set +e
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src ghcr.io/google/osv-scanner:v2.8.1 \
+            scan source -L /src/app/build/reports/sbom/volgatrail-debug-runtime-dependencies.cdx.json --format sarif \
+            > app/build/reports/sbom/osv-scanner.sarif
+          status=$?
+          set -e
+          if [ "$status" -gt 1 ]; then
+            echo "OSV Scanner failed with operational exit code $status"
+            exit "$status"
+          fi
+          python3 -m json.tool app/build/reports/sbom/osv-scanner.sarif > /dev/null
+
+      - name: Upload OSV Scanner findings to GitHub code scanning
+        if: always() && hashFiles('app/build/reports/sbom/osv-scanner.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: app/build/reports/sbom/osv-scanner.sarif
+          category: osv-android-apk
+
+      - name: Run MobSF static analysis against debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MOBSF_API_KEY="$(openssl rand -hex 32)"
+          docker run -d --name volgatrail-mobsf -p 8000:8000 \
+            -e MOBSF_API_KEY="$MOBSF_API_KEY" -e MOBSF_API_ONLY=1 \
+            opensecurity/mobile-security-framework-mobsf:latest
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --silent --show-error --fail \
+              -H "Authorization: $MOBSF_API_KEY" \
+              "http://127.0.0.1:8000/api/v1/scans?page=1" >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs volgatrail-mobsf || true
+            echo "MobSF did not become ready within 7.5 minutes."
+            exit 1
+          fi
+          mkdir -p app/build/reports/mobsf
+          upload="$(curl --silent --show-error --fail -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -F "file=@app/build/outputs/apk/debug/app-debug.apk" \
+            http://127.0.0.1:8000/api/v1/upload)"
+          hash="$(printf '%s' "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("hash", ""))')"
+          if [ -z "$hash" ]; then
+            echo "MobSF upload did not return a scan hash: $upload"
+            exit 1
+          fi
+          curl --silent --show-error --fail --max-time 900 -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -d "hash=$hash&re_scan=0" \
+            http://127.0.0.1:8000/api/v1/scan \
+            > app/build/reports/mobsf/scan-response.json
+          curl --silent --show-error --fail --max-time 120 -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -d "hash=$hash" \
+            http://127.0.0.1:8000/api/v1/report_json \
+            > app/build/reports/mobsf/report.json
+          python3 -m json.tool app/build/reports/mobsf/report.json > /dev/null
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("app/build/reports/mobsf/report.json").read_text(encoding="utf-8"))
+          print("MobSF report generated successfully.")
+          print(f"Security score: {report.get('security_score', 'not reported')}")
+          print(f"Average CVSS: {report.get('average_cvss', 'not reported')}")
+          PY
+
+      - name: Stop MobSF container
+        if: always()
+        run: docker rm -f volgatrail-mobsf || true
 
       - name: Verify offline boundary and APK metadata
         run: |
@@ -94,7 +362,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload test reports, lint and diagnostics
+      - name: Upload test, lint and coverage reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -104,5 +372,9 @@ jobs:
             app/build/reports/tests/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
+            app/build/reports/coverage/test/debug/
+            app/build/reports/sbom/
+            app/build/reports/grype/
+            app/build/reports/mobsf/
           if-no-files-found: warn
           retention-days: 14
