@@ -12,6 +12,7 @@ import com.volgatrail.app.TravelSegment
 import com.volgatrail.app.Trip
 import com.volgatrail.app.TripBudget
 import com.volgatrail.app.totalExpenses
+import com.volgatrail.app.ui.theme.AccessibilitySettings
 import com.volgatrail.app.ui.theme.AppearanceMode
 import com.volgatrail.app.ui.theme.VolgaTrailThemeId
 import java.text.SimpleDateFormat
@@ -25,6 +26,9 @@ enum class AppDestination(val isPrimary: Boolean) {
     EXPENSES(isPrimary = true),
     GUIDES(isPrimary = true),
     APPEARANCE(isPrimary = false),
+    PRIVACY_POLICY(isPrimary = false),
+    ACCESSIBILITY_STATEMENT(isPrimary = false),
+    ACCESSIBILITY_SETTINGS(isPrimary = false),
     TRIP_DETAIL(isPrimary = false),
     TRIP_MODULE(isPrimary = false);
 
@@ -245,8 +249,12 @@ data class VolgaTrailUiState(
     val english: Boolean = false,
     val themeId: VolgaTrailThemeId = VolgaTrailThemeId.DEFAULT,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
+    val accessibilitySettings: AccessibilitySettings = AccessibilitySettings(),
     val currentDestination: AppDestination = AppDestination.HOME,
     val previousPrimaryDestination: AppDestination = AppDestination.HOME,
+    val privacyReturnDestination: AppDestination = AppDestination.APPEARANCE,
+    val accessibilityReturnDestination: AppDestination = AppDestination.APPEARANCE,
+    val accessibilitySettingsReturnDestination: AppDestination = AppDestination.APPEARANCE,
     val trips: List<Trip> = emptyList(),
     val expenses: List<Expense> = emptyList(),
     val packing: List<PackingItem> = emptyList(),

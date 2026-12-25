@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,12 +61,14 @@ import com.volgatrail.app.ui.components.HairlineDivider
 import com.volgatrail.app.ui.components.ItineraryEventDialog
 import com.volgatrail.app.ui.components.ItineraryTimelineRow
 import com.volgatrail.app.ui.components.JournalCard
+import com.volgatrail.app.ui.components.MetaPill
 import com.volgatrail.app.ui.components.OfflineFooterNote
 import com.volgatrail.app.ui.components.SectionHeader
 import com.volgatrail.app.ui.components.TravelDocumentCard
 import com.volgatrail.app.ui.components.TravelSegmentCard
 import com.volgatrail.app.ui.components.TravelSegmentDialog
 import com.volgatrail.app.ui.components.WorkspaceNoticeBanner
+import com.volgatrail.app.ui.components.tabular
 import com.volgatrail.app.ui.localization.AppStrings
 import com.volgatrail.app.ui.localization.AppStrings.tr
 import com.volgatrail.app.ui.state.TripModuleType
@@ -76,6 +80,7 @@ import com.volgatrail.app.ui.state.sortContactsByName
 import com.volgatrail.app.ui.state.sortTravelSegmentsChronologically
 import com.volgatrail.app.ui.state.sumExpensesExact
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TripModuleScreen(
     state: VolgaTrailUiState,
@@ -153,16 +158,18 @@ fun TripModuleScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (module != TripModuleType.BUDGET) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = trip.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(end = 8.dp)
                     )
                     Button(
                         onClick = {
@@ -176,6 +183,7 @@ fun TripModuleScreen(
                             }
                         },
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .heightIn(min = 48.dp)
                             .testTag("module_add_button")
                     ) {
@@ -203,15 +211,31 @@ fun TripModuleScreen(
                             onAction = { editingEvent = null; showEventDialog = true }
                         )
                     } else {
+                        var scheduledDayIndex = 0
                         grouped.forEach { day ->
-                            SectionHeader(
-                                title = day.date.ifBlank { tr(english, "Без даты", "Unscheduled") },
-                                subtitle = tr(
-                                    english,
-                                    "Событий: ${day.events.size}",
-                                    "${day.events.size} event${if (day.events.size == 1) "" else "s"}"
+                            val dayBadge = if (day.date.isNotBlank()) {
+                                scheduledDayIndex += 1
+                                tr(english, "День $scheduledDayIndex", "Day $scheduledDayIndex")
+                            } else {
+                                null
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (dayBadge != null) {
+                                    MetaPill(
+                                        label = dayBadge,
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                SectionHeader(
+                                    title = day.date.ifBlank { tr(english, "Без даты", "Unscheduled") },
+                                    subtitle = tr(
+                                        english,
+                                        "Событий: ${day.events.size}",
+                                        "${day.events.size} event${if (day.events.size == 1) "" else "s"}"
+                                    )
                                 )
-                            )
+                            }
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 day.events.forEachIndexed { index, event ->
                                     ItineraryTimelineRow(
@@ -395,7 +419,7 @@ fun TripModuleScreen(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "${snapshot.plannedAmount.toPlainString()} ${snapshot.currencyCode}",
-                                style = MaterialTheme.typography.headlineLarge,
+                                style = MaterialTheme.typography.headlineLarge.tabular(),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Spacer(Modifier.height(10.dp))
@@ -501,7 +525,7 @@ fun TripModuleScreen(
                             }
                             Text(
                                 text = AppStrings.formatRubExact(spentRub.toDouble(), english),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.tabular(),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }

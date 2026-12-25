@@ -5,9 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -111,16 +115,20 @@ fun ItineraryTimelineRow(
     onDelete: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(
-            modifier = Modifier.width(56.dp),
+            modifier = Modifier
+                .width(56.dp)
+                .fillMaxHeight(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = event.startTime.ifBlank { "—" },
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.tabular(),
                 fontWeight = FontWeight.SemiBold,
                 color = if (event.startTime.isNotBlank()) {
                     MaterialTheme.colorScheme.primary
@@ -132,7 +140,7 @@ fun ItineraryTimelineRow(
             if (event.endTime.isNotBlank()) {
                 Text(
                     text = event.endTime,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
@@ -147,7 +155,7 @@ fun ItineraryTimelineRow(
                 Box(
                     modifier = Modifier
                         .width(2.dp)
-                        .height(54.dp)
+                        .weight(1f)
                         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
                 )
             }
@@ -240,7 +248,7 @@ fun TravelSegmentCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = schedule,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.tabular(),
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -309,23 +317,13 @@ fun AccommodationCard(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = dateLine,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.tabular(),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
             if (nights != null) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Text(
-                        text = tr(english, "$nights ноч.", "$nights n"),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                MetaPill(label = tr(english, "$nights ноч.", "$nights n"))
             }
         }
         if (stay.address.isNotBlank()) {
@@ -417,29 +415,23 @@ fun TravelDocumentCard(
                 }
             }
             if (document.expiryDate.isNotBlank()) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = if (expired) {
+                MetaPill(
+                    label = if (expired) {
+                        tr(english, "Истёк", "Expired")
+                    } else {
+                        document.expiryDate
+                    },
+                    containerColor = if (expired) {
                         MaterialTheme.colorScheme.errorContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (expired) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                ) {
-                    Text(
-                        text = if (expired) {
-                            tr(english, "Истёк", "Expired")
-                        } else {
-                            document.expiryDate
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (expired) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
+                )
             }
         }
         if (expired && document.expiryDate.isNotBlank()) {
@@ -551,7 +543,7 @@ fun EmergencyContactCard(
                     )
                     Text(
                         text = contact.phone,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.tabular(),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -603,6 +595,7 @@ private fun MetaIconLine(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModuleCardActions(
     english: Boolean,
@@ -612,9 +605,10 @@ private fun ModuleCardActions(
     Spacer(Modifier.height(8.dp))
     HairlineDivider()
     Spacer(Modifier.height(2.dp))
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         TextButton(
             onClick = onEdit,

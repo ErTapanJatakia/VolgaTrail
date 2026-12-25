@@ -105,6 +105,55 @@ fun isDocumentExpired(expiryDate: String, todayIso: String): Boolean {
     return expiryMillis < todayMillis
 }
 
+/**
+ * Inclusive duration in days for a trip with valid start and end ISO dates.
+ * Returns null if either date is blank/invalid or end precedes start.
+ */
+fun calculateTripDurationDays(startDate: String, endDate: String): Int? {
+    val start = parseIsoDateUtcMillis(startDate) ?: return null
+    val end = parseIsoDateUtcMillis(endDate) ?: return null
+    if (end < start) return null
+    return TimeUnit.MILLISECONDS.toDays(end - start).toInt() + 1
+}
+
+/**
+ * Signed whole-day offset from [todayIso] to [startDate].
+ * Positive values indicate days remaining until departure.
+ */
+fun calculateDaysUntilStart(startDate: String, todayIso: String): Int? {
+    val start = parseIsoDateUtcMillis(startDate) ?: return null
+    val today = parseIsoDateUtcMillis(todayIso) ?: return null
+    return TimeUnit.MILLISECONDS.toDays(start - today).toInt()
+}
+
+/**
+ * 1-based current trip day index when [todayIso] lies within [startDate]..[endDate].
+ * Returns null if outside the date range or dates are incomplete/invalid.
+ */
+fun calculateTripDayNumber(startDate: String, endDate: String, todayIso: String): Int? {
+    val start = parseIsoDateUtcMillis(startDate) ?: return null
+    val today = parseIsoDateUtcMillis(todayIso) ?: return null
+    if (today < start) return null
+    if (endDate.isNotBlank()) {
+        val end = parseIsoDateUtcMillis(endDate) ?: return null
+        if (today > end) return null
+    } else if (today != start) {
+        return null
+    }
+    return TimeUnit.MILLISECONDS.toDays(today - start).toInt() + 1
+}
+
+fun populatedWorkspaceModulesCount(counts: TripRecordCounts): Int = listOf(
+    counts.events > 0,
+    counts.segments > 0,
+    counts.accommodations > 0,
+    counts.documents > 0,
+    counts.contacts > 0,
+    counts.hasBudget
+).count { it }
+
+const val TOTAL_WORKSPACE_MODULES = 6
+
 fun formatReadableDateTime(value: String): String {
     val trimmed = value.trim()
     return if (trimmed.length == 16 && trimmed[10] == 'T') {

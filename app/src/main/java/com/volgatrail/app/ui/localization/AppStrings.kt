@@ -87,4 +87,44 @@ object AppStrings {
             }
             "$count $word"
         }
+
+    fun daysCountLabel(count: Int, english: Boolean): String =
+        if (english) {
+            if (count == 1) "1 day" else "$count days"
+        } else {
+            val mod10 = count % 10
+            val mod100 = count % 100
+            val word = when {
+                mod100 in 11..14 -> "дней"
+                mod10 == 1 -> "день"
+                mod10 in 2..4 -> "дня"
+                else -> "дней"
+            }
+            "$count $word"
+        }
+
+    fun tripCountdownLabel(daysUntil: Int, english: Boolean): String = when {
+        daysUntil > 0 -> if (english) {
+            if (daysUntil == 1) "Starts tomorrow" else "In $daysUntil days"
+        } else {
+            if (daysUntil == 1) "Завтра" else "Через ${daysCountLabel(daysUntil, false)}"
+        }
+        daysUntil == 0 -> if (english) "Starts today" else "Сегодня"
+        else -> if (english) "Started" else "В пути"
+    }
+
+    fun highlightsCountLabel(count: Int, english: Boolean): String =
+        if (english) {
+            if (count == 1) "1 highlight" else "$count highlights"
+        } else {
+            val mod10 = count % 10
+            val mod100 = count % 100
+            val word = when {
+                mod100 in 11..14 -> "мест"
+                mod10 == 1 -> "место"
+                mod10 in 2..4 -> "места"
+                else -> "мест"
+            }
+            "$count $word"
+        }
 }

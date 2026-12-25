@@ -24,12 +24,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.SettingsAccessibility
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
@@ -58,6 +61,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -83,6 +87,9 @@ fun AppearanceScreen(
     onExportBackup: (uri: Uri, password: CharArray?) -> Unit,
     onImportBackup: (uri: Uri, password: CharArray?) -> Unit,
     onRunIntegrityCheck: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenAccessibilityStatement: () -> Unit = {},
+    onOpenAccessibilitySettings: () -> Unit = {},
     onNotify: (String) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -227,26 +234,47 @@ fun AppearanceScreen(
                         "Saved locally on this device (ru-RU / en-IN)"
                     )
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    LanguageOptionCard(
-                        title = "Русский",
-                        subtitle = tr(english, "ru-RU · основной", "ru-RU · primary"),
-                        selected = !english,
-                        testTag = "language_option_ru",
-                        onClick = { onSelectLanguage(false) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    LanguageOptionCard(
-                        title = "English",
-                        subtitle = tr(english, "en-IN · перевод", "en-IN · English"),
-                        selected = english,
-                        testTag = "language_option_en",
-                        onClick = { onSelectLanguage(true) },
-                        modifier = Modifier.weight(1f)
-                    )
+                if (themeColumns == 1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LanguageOptionCard(
+                            title = "Русский",
+                            subtitle = tr(english, "ru-RU · основной", "ru-RU · primary"),
+                            selected = !english,
+                            testTag = "language_option_ru",
+                            onClick = { onSelectLanguage(false) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        LanguageOptionCard(
+                            title = "English",
+                            subtitle = tr(english, "en-IN · перевод", "en-IN · English"),
+                            selected = english,
+                            testTag = "language_option_en",
+                            onClick = { onSelectLanguage(true) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        LanguageOptionCard(
+                            title = "Русский",
+                            subtitle = tr(english, "ru-RU · основной", "ru-RU · primary"),
+                            selected = !english,
+                            testTag = "language_option_ru",
+                            onClick = { onSelectLanguage(false) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        LanguageOptionCard(
+                            title = "English",
+                            subtitle = tr(english, "en-IN · перевод", "en-IN · English"),
+                            selected = english,
+                            testTag = "language_option_en",
+                            onClick = { onSelectLanguage(true) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -302,6 +330,13 @@ fun AppearanceScreen(
                                 .fillMaxWidth()
                                 .height(6.dp)
                                 .clip(MaterialTheme.shapes.small)
+                                .semantics {
+                                    contentDescription = tr(
+                                        english,
+                                        "Выполняется операция с резервной копией",
+                                        "Backup operation in progress"
+                                    )
+                                }
                         )
                         Spacer(Modifier.height(12.dp))
                     }
@@ -559,6 +594,124 @@ fun AppearanceScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = onOpenPrivacyPolicy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("open_privacy_policy_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PrivacyTip,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = tr(
+                            english,
+                            "Как VolgaTrail обрабатывает ваши данные?",
+                            "How VolgaTrail processes your Data?"
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Accessibility Statement
+            JournalCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("accessibility_statement_card"),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AccessibilityNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = tr(english, "Заявление о доступности", "Accessibility Statement"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = tr(
+                        english,
+                        "VolgaTrail разрабатывается с ориентацией на стандарт WCAG 2.2 AA как на целевой уровень доступности. Это внутренний ориентир проектирования, а не независимая сертификация или аудит.",
+                        "VolgaTrail uses WCAG 2.2 AA as an accessibility design target. This reflects internal design goals and is not an independent audit or certification."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = tr(
+                        english,
+                        "Поддерживаются: проверенный контраст во всех 10 темах (светлых и тёмных), зоны нажатия от 48 dp, описания для TalkBack, масштаб шрифта до 200%, переключение языка и учёт настройки уменьшения движения.",
+                        "Included practices: checked contrast across all 10 light and dark themes, 48 dp minimum touch targets, TalkBack labels and headings, 200% font scaling, language switching, and reduced-motion awareness."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onOpenAccessibilitySettings,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("open_accessibility_settings_from_appearance_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.SettingsAccessibility,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = tr(
+                            english,
+                            "Настройки доступности",
+                            "Accessibility Settings"
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                FilledTonalButton(
+                    onClick = onOpenAccessibilityStatement,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("open_accessibility_statement_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AccessibilityNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = tr(
+                            english,
+                            "Заявление о доступности",
+                            "Accessibility Statement"
+                        ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -745,6 +898,37 @@ private fun ThemeSwatchCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(CircleShape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(10.dp)
+                        .background(preview.primary)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(10.dp)
+                        .background(preview.secondary)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(10.dp)
+                        .background(preview.tertiary)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1.2f)
+                        .height(10.dp)
+                        .background(preview.surfaceContainerHigh)
+                )
+            }
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -752,19 +936,19 @@ private fun ThemeSwatchCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(16.dp)
                             .clip(CircleShape)
                             .background(preview.primary)
                     )
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(16.dp)
                             .clip(CircleShape)
                             .background(preview.secondary)
                     )
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(16.dp)
                             .clip(CircleShape)
                             .background(preview.tertiaryContainer)
                     )

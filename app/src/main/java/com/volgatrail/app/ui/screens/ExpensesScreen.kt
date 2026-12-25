@@ -3,6 +3,8 @@ package com.volgatrail.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
@@ -24,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,15 +46,20 @@ import com.volgatrail.app.ui.components.ConfirmDeleteRecordDialog
 import com.volgatrail.app.ui.components.EmptyStateCard
 import com.volgatrail.app.ui.components.HairlineDivider
 import com.volgatrail.app.ui.components.JournalCard
+import com.volgatrail.app.ui.components.MetaPill
 import com.volgatrail.app.ui.components.OfflineFooterNote
 import com.volgatrail.app.ui.components.SectionHeader
 import com.volgatrail.app.ui.components.WorkspaceNoticeBanner
+import com.volgatrail.app.ui.components.tabular
 import com.volgatrail.app.ui.localization.AppStrings
 import com.volgatrail.app.ui.localization.AppStrings.tr
 import com.volgatrail.app.ui.state.VolgaTrailUiState
 import com.volgatrail.app.ui.state.computeBudgetSnapshot
 import com.volgatrail.app.ui.state.groupExpensesByTrip
 import com.volgatrail.app.ui.state.sumExpensesExact
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
 
 @Composable
 fun ExpensesScreen(
@@ -121,12 +130,16 @@ fun ExpensesScreen(
                 borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
                 contentPadding = PaddingValues(18.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(end = 8.dp)
+                    ) {
                         Text(
                             text = if (filteredTrip != null) {
                                 tr(english, "Расходы по поездке", "Trip expenses")
@@ -139,7 +152,7 @@ fun ExpensesScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = AppStrings.formatRubExact(totalExact.toDouble(), english),
-                            style = MaterialTheme.typography.headlineLarge,
+                            style = MaterialTheme.typography.headlineLarge.tabular(),
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Spacer(Modifier.height(4.dp))
@@ -157,13 +170,14 @@ fun ExpensesScreen(
                                     )
                                 }
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.tabular(),
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
                     }
                     Button(
                         onClick = onAddExpense,
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .heightIn(min = 48.dp)
                             .testTag("expenses_add_button")
                     ) {
@@ -206,15 +220,42 @@ fun ExpensesScreen(
                                 "Planned: ${AppStrings.formatRubExact(budgetSnapshot.plannedAmount.toDouble(), true)} · remaining ${AppStrings.formatRubExact((budgetSnapshot.remainingRub ?: totalExact).toDouble(), true)}"
                             )
                         }
-                        Text(
-                            text = line,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (budgetSnapshot.overBudgetRub != null) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                        val budgetPercent = if (budgetSnapshot.plannedAmount.signum() > 0) {
+                            ((totalExact.toDouble() / budgetSnapshot.plannedAmount.toDouble()) * 100.0).roundToInt()
+                        } else {
+                            null
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            budgetPercent?.let { pct ->
+                                MetaPill(
+                                    label = tr(english, "$pct% от бюджета", "$pct% of budget"),
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    containerColor = if (budgetSnapshot.overBudgetRub != null) {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLowest
+                                    },
+                                    contentColor = if (budgetSnapshot.overBudgetRub != null) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                )
                             }
-                        )
+                            Text(
+                                text = line,
+                                modifier = Modifier.align(Alignment.CenterVertically),
+                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                color = if (budgetSnapshot.overBudgetRub != null) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                }
+                            )
+                        }
                     } else {
                         Text(
                             text = tr(
@@ -311,6 +352,7 @@ fun ExpensesScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpenseRowCard(
     expense: Expense,
@@ -328,9 +370,25 @@ private fun ExpenseRowCard(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top
         ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            ) {
+                Box(
+                    modifier = Modifier.size(36.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AccountBalanceWallet,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = expense.title,
@@ -361,19 +419,19 @@ private fun ExpenseRowCard(
                     )
                 }
             }
-            Spacer(Modifier.size(12.dp))
             Text(
                 text = AppStrings.formatRubExact(expense.amount, english),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.tabular(),
                 color = MaterialTheme.colorScheme.primary
             )
         }
         Spacer(Modifier.height(10.dp))
         HairlineDivider()
         Spacer(Modifier.height(4.dp))
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             TextButton(
                 onClick = onEdit,

@@ -19,6 +19,7 @@ import com.volgatrail.app.Trip
 import com.volgatrail.app.TripBudget
 import com.volgatrail.app.TripDraft
 import com.volgatrail.app.initialPackingItems
+import com.volgatrail.app.ui.theme.AccessibilitySettings
 import com.volgatrail.app.ui.theme.AppearanceMode
 import com.volgatrail.app.ui.theme.ThemePreferences
 import com.volgatrail.app.ui.theme.VolgaTrailThemeId
@@ -70,6 +71,7 @@ class VolgaTrailViewModel(
             }
             val themeId = themePreferences.loadThemeId()
             val appearanceMode = themePreferences.loadAppearanceMode()
+            val accessibilitySettings = themePreferences.loadAccessibilitySettings()
             val rawRecent = themePreferences.loadRecentTripIds()
             val recentIds = rawRecent.filter { id -> trips.any { it.id == id } }
             if (recentIds != rawRecent) {
@@ -91,6 +93,7 @@ class VolgaTrailViewModel(
                     tripDetail = detail,
                     themeId = themeId,
                     appearanceMode = appearanceMode,
+                    accessibilitySettings = accessibilitySettings,
                     recentTripIds = recentIds,
                     todayIso = currentIsoDate()
                 )
@@ -160,6 +163,62 @@ class VolgaTrailViewModel(
         }
     }
 
+    fun openPrivacyPolicy() {
+        _uiState.update { state ->
+            val returnTarget = if (state.currentDestination == AppDestination.PRIVACY_POLICY) {
+                state.privacyReturnDestination
+            } else {
+                state.currentDestination
+            }
+            state.copy(
+                currentDestination = AppDestination.PRIVACY_POLICY,
+                privacyReturnDestination = returnTarget
+            )
+        }
+    }
+
+    fun openAccessibilityStatement() {
+        _uiState.update { state ->
+            val returnTarget = if (state.currentDestination == AppDestination.ACCESSIBILITY_STATEMENT) {
+                state.accessibilityReturnDestination
+            } else {
+                state.currentDestination
+            }
+            state.copy(
+                currentDestination = AppDestination.ACCESSIBILITY_STATEMENT,
+                accessibilityReturnDestination = returnTarget
+            )
+        }
+    }
+
+    fun openAccessibilitySettings() {
+        _uiState.update { state ->
+            val returnTarget = if (state.currentDestination == AppDestination.ACCESSIBILITY_SETTINGS) {
+                state.accessibilitySettingsReturnDestination
+            } else {
+                state.currentDestination
+            }
+            state.copy(
+                currentDestination = AppDestination.ACCESSIBILITY_SETTINGS,
+                accessibilitySettingsReturnDestination = returnTarget
+            )
+        }
+    }
+
+    fun updateAccessibilitySettings(transform: (AccessibilitySettings) -> AccessibilitySettings) {
+        val next = transform(_uiState.value.accessibilitySettings)
+        themePreferences.saveAccessibilitySettings(next)
+        _uiState.update { it.copy(accessibilitySettings = next) }
+    }
+
+    fun stepTextScale(deltaSteps: Int, systemFontScale: Float) {
+        updateAccessibilitySettings { it.stepped(deltaSteps, systemFontScale) }
+    }
+
+    fun resetTextScaleToSystem() {
+        updateAccessibilitySettings { it.copy(textScalePercent = null) }
+    }
+
     fun navigateBack() {
         _uiState.update { state ->
             when (state.currentDestination) {
@@ -173,6 +232,15 @@ class VolgaTrailViewModel(
                 )
                 AppDestination.APPEARANCE -> state.copy(
                     currentDestination = state.previousPrimaryDestination
+                )
+                AppDestination.PRIVACY_POLICY -> state.copy(
+                    currentDestination = state.privacyReturnDestination
+                )
+                AppDestination.ACCESSIBILITY_STATEMENT -> state.copy(
+                    currentDestination = state.accessibilityReturnDestination
+                )
+                AppDestination.ACCESSIBILITY_SETTINGS -> state.copy(
+                    currentDestination = state.accessibilitySettingsReturnDestination
                 )
                 AppDestination.HOME -> state
                 else -> state.copy(

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Hotel
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -44,25 +47,39 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.volgatrail.app.Trip
 import com.volgatrail.app.expensesForTrip
 import com.volgatrail.app.ui.components.EmptyStateCard
 import com.volgatrail.app.ui.components.HairlineDivider
+import com.volgatrail.app.ui.components.HeroJournalCard
 import com.volgatrail.app.ui.components.JournalCard
+import com.volgatrail.app.ui.components.MetaPill
 import com.volgatrail.app.ui.components.OfflineFooterNote
 import com.volgatrail.app.ui.components.SectionHeader
 import com.volgatrail.app.ui.components.StatusBadge
+import com.volgatrail.app.ui.components.statusAccentColor
+import com.volgatrail.app.ui.components.tabular
 import com.volgatrail.app.ui.localization.AppStrings
 import com.volgatrail.app.ui.localization.AppStrings.tr
+import com.volgatrail.app.ui.state.TOTAL_WORKSPACE_MODULES
 import com.volgatrail.app.ui.state.TripDetailData
 import com.volgatrail.app.ui.state.TripModuleType
+import com.volgatrail.app.ui.state.TripRecordCounts
+import com.volgatrail.app.ui.state.TripTimelineStatus
 import com.volgatrail.app.ui.state.VolgaTrailUiState
+import com.volgatrail.app.ui.state.calculateDaysUntilStart
+import com.volgatrail.app.ui.state.calculateTripDayNumber
+import com.volgatrail.app.ui.state.calculateTripDurationDays
 import com.volgatrail.app.ui.state.classifyTrip
 import com.volgatrail.app.ui.state.computeBudgetSnapshot
+import com.volgatrail.app.ui.state.populatedWorkspaceModulesCount
 import com.volgatrail.app.ui.state.sumExpensesExact
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TripDetailScreen(
     state: VolgaTrailUiState,
@@ -109,6 +126,27 @@ fun TripDetailScreen(
     val budget = detail?.budget
     val budgetSnapshot = computeBudgetSnapshot(budget, tripExpenses)
     val packedCount = state.packing.count { it.packed }
+    val counts = state.tripModuleCounts[trip.id] ?: TripRecordCounts(
+        events = detail?.events?.size ?: 0,
+        segments = detail?.segments?.size ?: 0,
+        accommodations = detail?.accommodations?.size ?: 0,
+        documents = detail?.documents?.size ?: 0,
+        contacts = detail?.contacts?.size ?: 0,
+        hasBudget = budget != null
+    )
+    val populatedModules = populatedWorkspaceModulesCount(counts)
+    val readinessFraction = populatedModules.toFloat() / TOTAL_WORKSPACE_MODULES.toFloat()
+    val durationDays = calculateTripDurationDays(trip.startDate, trip.endDate)
+    val daysUntil = if (status == TripTimelineStatus.UPCOMING) {
+        calculateDaysUntilStart(trip.startDate, state.todayIso)
+    } else {
+        null
+    }
+    val dayNumber = if (status == TripTimelineStatus.ONGOING) {
+        calculateTripDayNumber(trip.startDate, trip.endDate, state.todayIso)
+    } else {
+        null
+    }
 
     val modules = listOf(
         ModuleEntry(
@@ -190,12 +228,11 @@ fun TripDetailScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // Trip Header Summary Card
-            JournalCard(
+            HeroJournalCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("trip_detail_header_card"),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                accentColor = statusAccentColor(status),
                 contentPadding = PaddingValues(18.dp)
             ) {
                 Row(
@@ -231,25 +268,39 @@ fun TripDetailScreen(
                     StatusBadge(status = status, english = english)
                 }
 
-                if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank() || durationDays != null || daysUntil != null || dayNumber != null) {
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = listOf(trip.startDate, trip.endDate)
-                                .filter { it.isNotBlank() }
-                                .joinToString(" — "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank()) {
+                            MetaPill(
+                                label = listOf(trip.startDate, trip.endDate)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" — "),
+                                icon = Icons.Outlined.CalendarMonth
+                            )
+                        }
+                        dayNumber?.let { day ->
+                            MetaPill(
+                                label = tr(english, "День $day", "Day $day"),
+                                icon = Icons.Outlined.Schedule,
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                        daysUntil?.let { days ->
+                            MetaPill(
+                                label = AppStrings.tripCountdownLabel(days, english),
+                                icon = Icons.Outlined.Schedule,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        durationDays?.let { days ->
+                            MetaPill(label = AppStrings.daysCountLabel(days, english))
+                        }
                     }
                 }
 
@@ -282,14 +333,14 @@ fun TripDetailScreen(
                 Spacer(Modifier.height(14.dp))
                 HairlineDivider()
                 Spacer(Modifier.height(12.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilledTonalButton(
                         onClick = { onEditTrip(trip) },
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("trip_detail_edit_button")
                     ) {
@@ -300,6 +351,20 @@ fun TripDetailScreen(
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(tr(english, "Изменить", "Edit"))
+                    }
+                    FilledTonalButton(
+                        onClick = { onOpenModule(TripModuleType.CONTACTS) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("trip_detail_quick_contacts_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContactPhone,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(tr(english, "Контакты", "Contacts"))
                     }
                     OutlinedButton(
                         onClick = { onDeleteTrip(trip) },
@@ -320,6 +385,77 @@ fun TripDetailScreen(
                         Text(tr(english, "Удалить", "Delete"))
                     }
                 }
+            }
+
+            // Trip workspace readiness progress
+            JournalCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("trip_detail_readiness_card"),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr(english, "Готовность поездки", "Trip readiness"),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    MetaPill(
+                        label = "$populatedModules / $TOTAL_WORKSPACE_MODULES",
+                        containerColor = if (populatedModules == TOTAL_WORKSPACE_MODULES) {
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        },
+                        contentColor = if (populatedModules == TOTAL_WORKSPACE_MODULES) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        }
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { readinessFraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .semantics {
+                            contentDescription = tr(
+                                english,
+                                "Готовность поездки: $populatedModules из $TOTAL_WORKSPACE_MODULES разделов",
+                                "Trip readiness: $populatedModules of $TOTAL_WORKSPACE_MODULES sections filled"
+                            )
+                        }
+                )
+                Spacer(Modifier.height(6.dp))
+                val missingModules = buildList {
+                    if (counts.events == 0) add(TripModuleType.ITINERARY.title(english))
+                    if (counts.segments == 0) add(TripModuleType.SEGMENTS.title(english))
+                    if (counts.accommodations == 0) add(TripModuleType.ACCOMMODATIONS.title(english))
+                    if (counts.documents == 0) add(TripModuleType.DOCUMENTS.title(english))
+                    if (counts.contacts == 0) add(TripModuleType.CONTACTS.title(english))
+                    if (!counts.hasBudget) add(TripModuleType.BUDGET.title(english))
+                }
+                Text(
+                    text = if (missingModules.isEmpty()) {
+                        tr(english, "Все разделы поездки заполнены.", "Every workspace module has details saved.")
+                    } else {
+                        tr(
+                            english,
+                            "Ещё не заполнено: ${missingModules.joinToString(", ")}",
+                            "Still empty: ${missingModules.joinToString(", ")}"
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // Financial snapshot for this trip
@@ -363,7 +499,7 @@ fun TripDetailScreen(
                     }
                     Text(
                         text = AppStrings.formatRub(totalRub, english),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.tabular(),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -375,7 +511,15 @@ fun TripDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
-                                .clip(MaterialTheme.shapes.small),
+                                .clip(MaterialTheme.shapes.small)
+                                .semantics {
+                                    val percent = (budgetSnapshot.progressFraction * 100).toInt()
+                                    contentDescription = tr(
+                                        english,
+                                        "Использовано бюджета: $percent%",
+                                        "Budget spent: $percent%"
+                                    )
+                                },
                             color = if (budgetSnapshot.overBudgetRub != null) {
                                 MaterialTheme.colorScheme.error
                             } else {
@@ -516,17 +660,38 @@ private fun TripModuleTile(
                         )
                     }
                 }
+                val isPopulated = entry.badge != "0" && entry.badge != "—" && !entry.badge.startsWith("0/")
                 Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    shape = CircleShape,
+                    color = if (isPopulated) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
                 ) {
-                    Text(
-                        text = entry.badge,
+                    Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (isPopulated) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(5.dp)
+                            ) {}
+                        }
+                        Text(
+                            text = entry.badge,
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = if (isPopulated) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))

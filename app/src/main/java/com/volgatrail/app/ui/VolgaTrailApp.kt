@@ -1,9 +1,14 @@
 package com.volgatrail.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +37,12 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -52,23 +61,28 @@ import com.volgatrail.app.ui.components.ConfirmDeleteTripDialog
 import com.volgatrail.app.ui.components.ErrorBanner
 import com.volgatrail.app.ui.components.ExpenseEditorDialog
 import com.volgatrail.app.ui.components.LoadingStateView
+import com.volgatrail.app.ui.components.isReducedMotionEnabled
 import com.volgatrail.app.ui.components.PackingItemDialog
 import com.volgatrail.app.ui.components.TripEditorDialog
 import com.volgatrail.app.ui.components.VolgaTrailBottomBar
 import com.volgatrail.app.ui.components.VolgaTrailNavigationRail
 import com.volgatrail.app.ui.components.VolgaTrailTopBar
 import com.volgatrail.app.ui.localization.AppStrings.tr
+import com.volgatrail.app.ui.screens.AccessibilitySettingsScreen
+import com.volgatrail.app.ui.screens.AccessibilityStatementScreen
 import com.volgatrail.app.ui.screens.AppearanceScreen
 import com.volgatrail.app.ui.screens.ExpensesScreen
 import com.volgatrail.app.ui.screens.GuidesScreen
 import com.volgatrail.app.ui.screens.HomeScreen
 import com.volgatrail.app.ui.screens.PackingScreen
+import com.volgatrail.app.ui.screens.PrivacyPolicyScreen
 import com.volgatrail.app.ui.screens.TripDetailScreen
 import com.volgatrail.app.ui.screens.TripModuleScreen
 import com.volgatrail.app.ui.screens.TripsScreen
 import com.volgatrail.app.ui.state.AppDestination
 import com.volgatrail.app.ui.state.UiFeedback
 import com.volgatrail.app.ui.state.VolgaTrailViewModel
+import com.volgatrail.app.ui.theme.LocalReducedMotion
 
 @Composable
 fun VolgaTrailApp(
@@ -76,7 +90,10 @@ fun VolgaTrailApp(
     showSplashOnLaunch: Boolean = true
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current
+    val reducedMotion = LocalReducedMotion.current || isReducedMotionEnabled(appContext)
     var showSplash by rememberSaveable(showSplashOnLaunch) { mutableStateOf(showSplashOnLaunch) }
+    var splashElapsedMillis by rememberSaveable(showSplashOnLaunch) { mutableLongStateOf(0L) }
     val snackbarHostState = remember { SnackbarHostState() }
     var contentBottomY by remember { mutableFloatStateOf(0f) }
     var snackbarTopY by remember { mutableStateOf<Float?>(null) }
@@ -161,12 +178,28 @@ fun VolgaTrailApp(
                             onRetry = viewModel::reloadAll
                         )
                     }
-                    else -> when (state.currentDestination) {
+                    else -> AnimatedContent(
+                        targetState = Triple(
+                            state.currentDestination,
+                            state.selectedTripId,
+                            state.selectedTripModule
+                        ),
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                fadeIn(animationSpec = tween(durationMillis = 180)) togetherWith
+                                    fadeOut(animationSpec = tween(durationMillis = 120))
+                            }
+                        },
+                        label = "screen_transition"
+                    ) { (destination, _, _) ->
+                        when (destination) {
                         AppDestination.HOME -> HomeScreen(
                             state = state,
-                            onCreateTrip = { destination -> viewModel.openNewTripDialog(destination) },
+                            onCreateTrip = { destinationPrefill -> viewModel.openNewTripDialog(destinationPrefill) },
                             onOpenTrip = { trip -> viewModel.openTripDetail(trip.id) },
-                            onAddExpense = { viewModel.openNewExpenseDialog() },
+                            onAddExpense = { tripId -> viewModel.openNewExpenseDialog(tripId) },
                             onNavigate = viewModel::navigateTo,
                             onNavigateTripsWithFilter = { filter ->
                                 viewModel.setTripFilter(filter)
@@ -246,10 +279,35 @@ fun VolgaTrailApp(
                                     viewModel.importBackup(context.contentResolver, uri, password)
                                 },
                                 onRunIntegrityCheck = viewModel::runDatabaseIntegrityCheck,
+                                onOpenPrivacyPolicy = viewModel::openPrivacyPolicy,
+                                onOpenAccessibilityStatement = viewModel::openAccessibilityStatement,
+                                onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
                                 onNotify = viewModel::showInfoMessage,
                                 onBack = viewModel::navigateBack
                             )
                         }
+                        AppDestination.PRIVACY_POLICY -> PrivacyPolicyScreen(
+                            english = state.english,
+                            onNotify = viewModel::showInfoMessage,
+                            onBack = viewModel::navigateBack
+                        )
+                        AppDestination.ACCESSIBILITY_STATEMENT -> AccessibilityStatementScreen(
+                            english = state.english,
+                            onOpenAccessibilitySettings = viewModel::openAccessibilitySettings,
+                            onNotify = viewModel::showInfoMessage,
+                            onBack = viewModel::navigateBack
+                        )
+                        AppDestination.ACCESSIBILITY_SETTINGS -> AccessibilitySettingsScreen(
+                            english = state.english,
+                            settings = state.accessibilitySettings,
+                            onStepTextScale = viewModel::stepTextScale,
+                            onResetTextScale = viewModel::resetTextScaleToSystem,
+                            onUpdateSettings = viewModel::updateAccessibilitySettings,
+                            onOpenAccessibilityStatement = viewModel::openAccessibilityStatement,
+                            onNotify = viewModel::showInfoMessage,
+                            onBack = viewModel::navigateBack
+                        )
+                    }
                     }
                 }
             }
@@ -285,16 +343,34 @@ fun VolgaTrailApp(
                 },
                 floatingActionButton = {
                     if (showFab) {
-                        FloatingActionButton(
-                            onClick = { viewModel.openNewTripDialog() },
-                            modifier = Modifier.testTag("home_new_trip_fab"),
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = tr(state.english, "Создать поездку", "New trip")
+                        if (useNavigationRail) {
+                            ExtendedFloatingActionButton(
+                                onClick = { viewModel.openNewTripDialog() },
+                                modifier = Modifier.testTag("home_new_trip_fab"),
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = null
+                                    )
+                                },
+                                text = {
+                                    Text(tr(state.english, "Новая поездка", "New trip"))
+                                }
                             )
+                        } else {
+                            FloatingActionButton(
+                                onClick = { viewModel.openNewTripDialog() },
+                                modifier = Modifier.testTag("home_new_trip_fab"),
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = tr(state.english, "Создать поездку", "New trip")
+                                )
+                            }
                         }
                     }
                 },
@@ -351,10 +427,13 @@ fun VolgaTrailApp(
         if (useNavigationRail) {
             Row(modifier = Modifier.fillMaxSize()) {
                 VolgaTrailNavigationRail(
-                    currentDestination = if (state.currentDestination.isPrimary) {
-                        state.currentDestination
-                    } else {
-                        state.previousPrimaryDestination
+                    currentDestination = when {
+                        state.currentDestination.isPrimary ||
+                            state.currentDestination == AppDestination.APPEARANCE -> state.currentDestination
+                        state.currentDestination == AppDestination.PRIVACY_POLICY ||
+                            state.currentDestination == AppDestination.ACCESSIBILITY_STATEMENT ||
+                            state.currentDestination == AppDestination.ACCESSIBILITY_SETTINGS -> AppDestination.APPEARANCE
+                        else -> state.previousPrimaryDestination
                     },
                     english = state.english,
                     onSelect = viewModel::navigateTo
@@ -412,11 +491,18 @@ fun VolgaTrailApp(
 
     AnimatedVisibility(
         visible = showSplash,
-        exit = fadeOut(animationSpec = tween(durationMillis = 260))
+        exit = fadeOut(animationSpec = tween(durationMillis = if (reducedMotion) 0 else 260))
     ) {
         BrandedSplashScreen(
             english = state.english,
-            onDismiss = { showSplash = false }
+            initialElapsedMillis = splashElapsedMillis,
+            onElapsedMillisChange = { splashElapsedMillis = it },
+            reducedMotion = reducedMotion,
+            onDismiss = { showSplash = false },
+            onOpenAccessibilityStatement = {
+                showSplash = false
+                viewModel.openAccessibilityStatement()
+            }
         )
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Luggage
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -45,15 +46,23 @@ import com.volgatrail.app.expensesForTrip
 import com.volgatrail.app.ui.components.EmptyStateCard
 import com.volgatrail.app.ui.components.HairlineDivider
 import com.volgatrail.app.ui.components.JournalCard
+import com.volgatrail.app.ui.components.MetaPill
 import com.volgatrail.app.ui.components.OfflineFooterNote
 import com.volgatrail.app.ui.components.StatusBadge
+import com.volgatrail.app.ui.components.statusAccentColor
+import com.volgatrail.app.ui.components.tabular
 import com.volgatrail.app.ui.localization.AppStrings
 import com.volgatrail.app.ui.localization.AppStrings.tr
 import com.volgatrail.app.ui.state.TripFilter
 import com.volgatrail.app.ui.state.TripRecordCounts
+import com.volgatrail.app.ui.state.TripTimelineStatus
 import com.volgatrail.app.ui.state.VolgaTrailUiState
+import com.volgatrail.app.ui.state.calculateDaysUntilStart
+import com.volgatrail.app.ui.state.calculateTripDayNumber
+import com.volgatrail.app.ui.state.calculateTripDurationDays
 import com.volgatrail.app.ui.state.classifyTrip
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TripsScreen(
     state: VolgaTrailUiState,
@@ -81,22 +90,23 @@ fun TripsScreen(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = AppStrings.tripsCountLabel(state.trips.size, english),
                     modifier = Modifier
-                        .weight(1f)
+                        .align(Alignment.CenterVertically)
                         .padding(end = 8.dp),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
                     onClick = onAddTrip,
                     modifier = Modifier
+                        .align(Alignment.CenterVertically)
                         .heightIn(min = 48.dp)
                         .testTag("trips_add_button")
                 ) {
@@ -111,6 +121,31 @@ fun TripsScreen(
             }
 
             if (state.trips.isNotEmpty()) {
+                val summary = state.summary
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (summary.ongoingTrips > 0) {
+                        MetaPill(
+                            label = tr(english, "В пути: ${summary.ongoingTrips}", "Ongoing: ${summary.ongoingTrips}"),
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+                    if (summary.upcomingTrips > 0) {
+                        MetaPill(
+                            label = tr(english, "Скоро: ${summary.upcomingTrips}", "Upcoming: ${summary.upcomingTrips}"),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    if (summary.completedTrips > 0) {
+                        MetaPill(
+                            label = tr(english, "Завершено: ${summary.completedTrips}", "Completed: ${summary.completedTrips}")
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = state.tripSearchQuery,
                     onValueChange = onSearchQueryChange,
@@ -125,7 +160,9 @@ fun TripsScreen(
                         if (state.tripSearchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { onSearchQueryChange("") },
-                                modifier = Modifier.testTag("trip_search_clear_button")
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("trip_search_clear_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
@@ -246,6 +283,7 @@ fun TripsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TripCard(
     trip: Trip,
@@ -262,15 +300,23 @@ private fun TripCard(
     val status = classifyTrip(trip, todayIso)
     val tripExpenses = expensesForTrip(expenses, trip.id)
     val totalRub = tripExpenses.sumOf { it.amount }
+    val accent = statusAccentColor(status)
     val borderColor = when (status) {
-        com.volgatrail.app.ui.state.TripTimelineStatus.ONGOING ->
-            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
-        com.volgatrail.app.ui.state.TripTimelineStatus.UPCOMING ->
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-        com.volgatrail.app.ui.state.TripTimelineStatus.COMPLETED ->
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        com.volgatrail.app.ui.state.TripTimelineStatus.UNSCHEDULED ->
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+        TripTimelineStatus.ONGOING -> accent.copy(alpha = 0.55f)
+        TripTimelineStatus.UPCOMING -> accent.copy(alpha = 0.35f)
+        TripTimelineStatus.COMPLETED -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        TripTimelineStatus.UNSCHEDULED -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+    }
+    val durationDays = calculateTripDurationDays(trip.startDate, trip.endDate)
+    val daysUntil = if (status == TripTimelineStatus.UPCOMING) {
+        calculateDaysUntilStart(trip.startDate, todayIso)
+    } else {
+        null
+    }
+    val dayNumber = if (status == TripTimelineStatus.ONGOING) {
+        calculateTripDayNumber(trip.startDate, trip.endDate, todayIso)
+    } else {
+        null
     }
 
     JournalCard(
@@ -312,28 +358,42 @@ private fun TripCard(
             StatusBadge(status = status, english = english)
         }
 
-        if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+        if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank() || durationDays != null || daysUntil != null || dayNumber != null) {
+            Spacer(Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.CalendarMonth,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = listOf(trip.startDate, trip.endDate).filter { it.isNotBlank() }.joinToString(" — "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (trip.startDate.isNotBlank() || trip.endDate.isNotBlank()) {
+                    MetaPill(
+                        label = listOf(trip.startDate, trip.endDate).filter { it.isNotBlank() }.joinToString(" — "),
+                        icon = Icons.Outlined.CalendarMonth
+                    )
+                }
+                dayNumber?.let { day ->
+                    MetaPill(
+                        label = tr(english, "День $day", "Day $day"),
+                        icon = Icons.Outlined.Schedule,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+                daysUntil?.let { days ->
+                    MetaPill(
+                        label = AppStrings.tripCountdownLabel(days, english),
+                        icon = Icons.Outlined.Schedule,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                durationDays?.let { days ->
+                    MetaPill(label = AppStrings.daysCountLabel(days, english))
+                }
             }
         }
 
         if (tripExpenses.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -346,7 +406,7 @@ private fun TripCard(
                 )
                 Text(
                     text = tr(english, "Расходы: ", "Expenses: ") + AppStrings.formatRubExact(totalRub, english),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -380,18 +440,26 @@ private fun TripCard(
 
         if (trip.itineraryStops.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text(
-                text = tr(english, "Маршрут", "Itinerary"),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(4.dp))
-            trip.itineraryStops.forEachIndexed { index, stop ->
-                Text(
-                    text = "${index + 1}. $stop",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            val previewStops = trip.itineraryStops.take(3)
+            val remaining = trip.itineraryStops.size - previewStops.size
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                previewStops.forEachIndexed { index, stop ->
+                    MetaPill(
+                        label = "${index + 1}. $stop",
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (remaining > 0) {
+                    MetaPill(
+                        label = "+$remaining",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
         }
 

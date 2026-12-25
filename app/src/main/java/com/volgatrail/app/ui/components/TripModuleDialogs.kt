@@ -74,8 +74,9 @@ fun ItineraryEventDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (initial == null) tr(english, "Новое событие", "New event")
-                else tr(english, "Изменить событие", "Edit event")
+                text = if (initial == null) tr(english, "Новое событие", "New event")
+                else tr(english, "Изменить событие", "Edit event"),
+                style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {
@@ -216,8 +217,9 @@ fun TravelSegmentDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (initial == null) tr(english, "Новый переезд", "New travel segment")
-                else tr(english, "Изменить переезд", "Edit travel segment")
+                text = if (initial == null) tr(english, "Новый переезд", "New travel segment")
+                else tr(english, "Изменить переезд", "Edit travel segment"),
+                style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {
@@ -379,8 +381,9 @@ fun AccommodationDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (initial == null) tr(english, "Новое проживание", "New accommodation")
-                else tr(english, "Изменить проживание", "Edit accommodation")
+                text = if (initial == null) tr(english, "Новое проживание", "New accommodation")
+                else tr(english, "Изменить проживание", "Edit accommodation"),
+                style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {
@@ -524,8 +527,9 @@ fun DocumentDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (initial == null) tr(english, "Новый документ", "New document")
-                else tr(english, "Изменить документ", "Edit document")
+                text = if (initial == null) tr(english, "Новый документ", "New document")
+                else tr(english, "Изменить документ", "Edit document"),
+                style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {
@@ -644,8 +648,9 @@ fun EmergencyContactDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (initial == null) tr(english, "Новый контакт", "New contact")
-                else tr(english, "Изменить контакт", "Edit contact")
+                text = if (initial == null) tr(english, "Новый контакт", "New contact")
+                else tr(english, "Изменить контакт", "Edit contact"),
+                style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {
@@ -745,8 +750,9 @@ fun BudgetDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (initial == null) tr(english, "Задать бюджет", "Set budget")
-                else tr(english, "Изменить бюджет", "Edit budget")
+                text = if (initial == null) tr(english, "Задать бюджет", "Set budget")
+                else tr(english, "Изменить бюджет", "Edit budget"),
+                style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {

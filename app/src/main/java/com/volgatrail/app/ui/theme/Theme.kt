@@ -864,10 +864,51 @@ val VolgaTrailShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp)
 )
 
+val LocalReducedMotion = androidx.compose.runtime.compositionLocalOf { false }
+val LocalEnhancedFocusOutlines = androidx.compose.runtime.compositionLocalOf { false }
+val LocalExplicitStatusLabels = androidx.compose.runtime.compositionLocalOf { true }
+
+fun applyHighContrastColorScheme(base: ColorScheme, isDark: Boolean): ColorScheme =
+    if (isDark) {
+        base.copy(
+            background = Color(0xFF000000),
+            onBackground = Color(0xFFFFFFFF),
+            surface = Color(0xFF000000),
+            onSurface = Color(0xFFFFFFFF),
+            surfaceVariant = Color(0xFF1A1A1A),
+            onSurfaceVariant = Color(0xFFEAEAEA),
+            surfaceContainerLowest = Color(0xFF000000),
+            surfaceContainerLow = Color(0xFF0D0D0D),
+            surfaceContainer = Color(0xFF141414),
+            surfaceContainerHigh = Color(0xFF1E1E1E),
+            surfaceContainerHighest = Color(0xFF282828),
+            outline = Color(0xFFFFFFFF),
+            outlineVariant = Color(0xFFCCCCCC)
+        )
+    } else {
+        base.copy(
+            background = Color(0xFFFFFFFF),
+            onBackground = Color(0xFF000000),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF000000),
+            surfaceVariant = Color(0xFFE6E6E6),
+            onSurfaceVariant = Color(0xFF1A1A1A),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFF5F5F5),
+            surfaceContainer = Color(0xFFEEEEEE),
+            surfaceContainerHigh = Color(0xFFE2E2E2),
+            surfaceContainerHighest = Color(0xFFD6D6D6),
+            outline = Color(0xFF000000),
+            outlineVariant = Color(0xFF424242)
+        )
+    }
+
 @Composable
 fun VolgaTrailTheme(
     themeId: VolgaTrailThemeId,
     appearanceMode: AppearanceMode,
+    accessibilitySettings: AccessibilitySettings = AccessibilitySettings(),
+    effectiveReducedMotion: Boolean = accessibilitySettings.reducedMotion,
     content: @Composable () -> Unit
 ) {
     val useDark = when (appearanceMode) {
@@ -875,12 +916,35 @@ fun VolgaTrailTheme(
         AppearanceMode.LIGHT -> false
         AppearanceMode.DARK -> true
     }
-    val colorScheme = if (useDark) themeId.darkColors else themeId.lightColors
+    val baseScheme = if (useDark) themeId.darkColors else themeId.lightColors
+    val colorScheme = if (accessibilitySettings.highContrast) {
+        applyHighContrastColorScheme(baseScheme, useDark)
+    } else {
+        baseScheme
+    }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = VolgaTrailTypography,
-        shapes = VolgaTrailShapes,
-        content = content
-    )
+    val currentDensity = androidx.compose.ui.platform.LocalDensity.current
+    // Replace (do NOT multiply) system fontScale when an explicit in-app percentage is chosen.
+    val resolvedDensity = if (accessibilitySettings.textScalePercent != null) {
+        androidx.compose.ui.unit.Density(
+            density = currentDensity.density,
+            fontScale = accessibilitySettings.clampedPercent(accessibilitySettings.textScalePercent) / 100f
+        )
+    } else {
+        currentDensity
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides resolvedDensity,
+        LocalReducedMotion provides effectiveReducedMotion,
+        LocalEnhancedFocusOutlines provides accessibilitySettings.enhancedFocusOutlines,
+        LocalExplicitStatusLabels provides accessibilitySettings.explicitStatusLabels
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = VolgaTrailTypography,
+            shapes = VolgaTrailShapes,
+            content = content
+        )
+    }
 }

@@ -3,6 +3,8 @@ package com.volgatrail.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,7 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -48,12 +52,16 @@ import com.volgatrail.app.ui.components.ConfirmDeleteRecordDialog
 import com.volgatrail.app.ui.components.EmptyStateCard
 import com.volgatrail.app.ui.components.HairlineDivider
 import com.volgatrail.app.ui.components.JournalCard
+import com.volgatrail.app.ui.components.MetaPill
 import com.volgatrail.app.ui.components.OfflineFooterNote
+import com.volgatrail.app.ui.components.tabular
 import com.volgatrail.app.ui.localization.AppStrings.tr
 import com.volgatrail.app.ui.state.PackingFilter
 import com.volgatrail.app.ui.state.VolgaTrailUiState
 import com.volgatrail.app.ui.state.filterPackingItems
 import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
 
 @Composable
 fun PackingScreen(
@@ -93,31 +101,56 @@ fun PackingScreen(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentPadding = PaddingValues(18.dp)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = tr(english, "Сборы в дорогу", "Packing progress"),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(end = 8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = tr(english, "Сборы в дорогу", "Packing progress"),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (packing.isNotEmpty()) {
+                                MetaPill(
+                                    label = "$percentage%",
+                                    containerColor = if (percentage == 100) {
+                                        MaterialTheme.colorScheme.tertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
+                                    contentColor = if (percentage == 100) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    }
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = if (english) {
-                                "$packedCount of ${packing.size} packed ($percentage%)"
+                                "$packedCount of ${packing.size} packed"
                             } else {
-                                "$packedCount из ${packing.size} собрано ($percentage%)"
+                                "$packedCount из ${packing.size} собрано"
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Button(
                         onClick = onAddItem,
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .heightIn(min = 48.dp)
                             .testTag("packing_add_button")
                     ) {
@@ -146,6 +179,21 @@ fun PackingScreen(
                                 }
                             }
                     )
+                    if (remainingCount == 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = tr(
+                                english,
+                                "Все вещи собраны — можно в путь!",
+                                "All items packed — ready to travel!"
+                            ),
+                            modifier = Modifier
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                                .testTag("packing_complete_message"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
 
@@ -205,7 +253,11 @@ fun PackingScreen(
                     visibleItems.forEachIndexed { index, item ->
                         Surface(
                             onClick = { onToggleItem(item.id, !item.packed) },
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            color = if (item.packed) {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
@@ -255,7 +307,9 @@ fun PackingScreen(
                                 }
                                 IconButton(
                                     onClick = { onEditItem(item) },
-                                    modifier = Modifier.testTag("packing_edit_${item.id}")
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("packing_edit_${item.id}")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
@@ -266,7 +320,9 @@ fun PackingScreen(
                                 }
                                 IconButton(
                                     onClick = { pendingDelete = item },
-                                    modifier = Modifier.testTag("packing_remove_${item.id}")
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("packing_remove_${item.id}")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Close,

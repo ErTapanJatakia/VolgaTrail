@@ -41,9 +41,14 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightNavigationBars = !isDark
             }
 
+            val effectiveReducedMotion = state.accessibilitySettings.reducedMotion ||
+                com.volgatrail.app.ui.components.isReducedMotionEnabled(applicationContext)
+
             VolgaTrailTheme(
                 themeId = state.themeId,
-                appearanceMode = state.appearanceMode
+                appearanceMode = state.appearanceMode,
+                accessibilitySettings = state.accessibilitySettings,
+                effectiveReducedMotion = effectiveReducedMotion
             ) {
                 VolgaTrailApp(viewModel = viewModel)
             }

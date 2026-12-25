@@ -1,12 +1,19 @@
 package com.volgatrail.app
 
+import com.volgatrail.app.ui.localization.AppStrings
 import com.volgatrail.app.ui.state.PackingFilter
+import com.volgatrail.app.ui.state.TOTAL_WORKSPACE_MODULES
+import com.volgatrail.app.ui.state.TripRecordCounts
+import com.volgatrail.app.ui.state.calculateDaysUntilStart
 import com.volgatrail.app.ui.state.calculateStayNights
+import com.volgatrail.app.ui.state.calculateTripDayNumber
+import com.volgatrail.app.ui.state.calculateTripDurationDays
 import com.volgatrail.app.ui.state.computeBudgetSnapshot
 import com.volgatrail.app.ui.state.filterPackingItems
 import com.volgatrail.app.ui.state.formatReadableDateTime
 import com.volgatrail.app.ui.state.groupExpensesByTrip
 import com.volgatrail.app.ui.state.isDocumentExpired
+import com.volgatrail.app.ui.state.populatedWorkspaceModulesCount
 import com.volgatrail.app.ui.state.sortAccommodationsChronologically
 import com.volgatrail.app.ui.state.sortAndGroupItineraryByDate
 import com.volgatrail.app.ui.state.sortContactsByName
@@ -133,5 +140,72 @@ class TripWorkspaceHelpersTest {
         assertEquals("Altai", groups[0].tripName)
         assertEquals(BigDecimal("5000.00"), groups[2].totalRub)
         assertEquals("2027-06-01 · 08:30", formatReadableDateTime("2027-06-01T08:30"))
+    }
+
+    @Test
+    fun tripDurationCountdownAndDayNumberHandleEdgeCases() {
+        assertEquals(1, calculateTripDurationDays("2027-06-01", "2027-06-01"))
+        assertEquals(5, calculateTripDurationDays("2027-06-01", "2027-06-05"))
+        assertEquals(2, calculateTripDurationDays("2028-02-28", "2028-02-29"))
+        assertNull(calculateTripDurationDays("2027-06-05", "2027-06-01"))
+        assertNull(calculateTripDurationDays("", "2027-06-05"))
+        assertNull(calculateTripDurationDays("2027-02-30", "2027-03-02"))
+
+        assertEquals(10, calculateDaysUntilStart("2027-06-11", "2027-06-01"))
+        assertEquals(0, calculateDaysUntilStart("2027-06-01", "2027-06-01"))
+        assertEquals(-2, calculateDaysUntilStart("2027-05-30", "2027-06-01"))
+        assertNull(calculateDaysUntilStart("", "2027-06-01"))
+
+        assertEquals(1, calculateTripDayNumber("2027-06-01", "2027-06-05", "2027-06-01"))
+        assertEquals(3, calculateTripDayNumber("2027-06-01", "2027-06-05", "2027-06-03"))
+        assertEquals(5, calculateTripDayNumber("2027-06-01", "2027-06-05", "2027-06-05"))
+        assertNull(calculateTripDayNumber("2027-06-01", "2027-06-05", "2027-05-31"))
+        assertNull(calculateTripDayNumber("2027-06-01", "2027-06-05", "2027-06-06"))
+        assertEquals(1, calculateTripDayNumber("2027-06-01", "", "2027-06-01"))
+        assertNull(calculateTripDayNumber("2027-06-01", "", "2027-06-02"))
+    }
+
+    @Test
+    fun workspaceReadinessAndBilingualPluralsAreAccurate() {
+        assertEquals(0, populatedWorkspaceModulesCount(TripRecordCounts()))
+        assertEquals(
+            3,
+            populatedWorkspaceModulesCount(
+                TripRecordCounts(events = 2, accommodations = 1, hasBudget = true)
+            )
+        )
+        assertEquals(
+            TOTAL_WORKSPACE_MODULES,
+            populatedWorkspaceModulesCount(
+                TripRecordCounts(
+                    events = 1,
+                    segments = 1,
+                    accommodations = 1,
+                    documents = 1,
+                    contacts = 1,
+                    hasBudget = true
+                )
+            )
+        )
+
+        assertEquals("1 день", AppStrings.daysCountLabel(1, false))
+        assertEquals("3 дня", AppStrings.daysCountLabel(3, false))
+        assertEquals("5 дней", AppStrings.daysCountLabel(5, false))
+        assertEquals("11 дней", AppStrings.daysCountLabel(11, false))
+        assertEquals("21 день", AppStrings.daysCountLabel(21, false))
+        assertEquals("1 day", AppStrings.daysCountLabel(1, true))
+        assertEquals("4 days", AppStrings.daysCountLabel(4, true))
+
+        assertEquals("Завтра", AppStrings.tripCountdownLabel(1, false))
+        assertEquals("Starts tomorrow", AppStrings.tripCountdownLabel(1, true))
+        assertEquals("Через 5 дней", AppStrings.tripCountdownLabel(5, false))
+        assertEquals("In 5 days", AppStrings.tripCountdownLabel(5, true))
+        assertEquals("Сегодня", AppStrings.tripCountdownLabel(0, false))
+        assertEquals("Starts today", AppStrings.tripCountdownLabel(0, true))
+
+        assertEquals("1 место", AppStrings.highlightsCountLabel(1, false))
+        assertEquals("3 места", AppStrings.highlightsCountLabel(3, false))
+        assertEquals("5 мест", AppStrings.highlightsCountLabel(5, false))
+        assertEquals("3 highlights", AppStrings.highlightsCountLabel(3, true))
     }
 }

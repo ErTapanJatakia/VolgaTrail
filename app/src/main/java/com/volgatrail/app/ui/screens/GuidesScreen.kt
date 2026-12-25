@@ -1,8 +1,12 @@
 package com.volgatrail.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
@@ -33,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import com.volgatrail.app.DestinationGuide
 import com.volgatrail.app.ui.components.EmptyStateCard
 import com.volgatrail.app.ui.components.JournalCard
+import com.volgatrail.app.ui.components.MetaPill
 import com.volgatrail.app.ui.components.OfflineFooterNote
+import com.volgatrail.app.ui.localization.AppStrings
 import com.volgatrail.app.ui.localization.AppStrings.tr
 import com.volgatrail.app.ui.state.VolgaTrailUiState
 
@@ -59,15 +66,26 @@ fun GuidesScreen(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = tr(
-                    english,
-                    "Краткие справки доступны без интернета. Проверяйте актуальные условия перед поездкой.",
-                    "Compact guides are available offline. Check current conditions before travelling."
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = tr(
+                        english,
+                        "Краткие справки доступны без интернета. Проверяйте актуальные условия перед поездкой.",
+                        "Compact guides are available offline. Check current conditions before travelling."
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                MetaPill(
+                    label = tr(
+                        english,
+                        "Офлайн: ${AppStrings.guidesCountLabel(guides.size, false)}",
+                        "Offline: ${AppStrings.guidesCountLabel(guides.size, true)}"
+                    ),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
 
             OutlinedTextField(
                 value = state.guideQuery,
@@ -156,6 +174,7 @@ fun GuidesScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DestinationGuideCard(
     guide: DestinationGuide,
@@ -163,20 +182,21 @@ private fun DestinationGuideCard(
     onPlanTripHere: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val highlights = if (english) guide.highlightsEn else guide.highlightsRu
     JournalCard(
         modifier = modifier.testTag("guide_card_${guide.id}"),
         contentPadding = PaddingValues(18.dp)
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.secondaryContainer
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = if (english) guide.regionEn else guide.regionRu,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
+            MetaPill(
+                label = if (english) guide.regionEn else guide.regionRu,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
             )
+            MetaPill(label = AppStrings.highlightsCountLabel(highlights.size, english))
         }
         Spacer(Modifier.height(10.dp))
         Text(
@@ -197,13 +217,24 @@ private fun DestinationGuideCard(
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.height(6.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            (if (english) guide.highlightsEn else guide.highlightsRu).forEach { highlight ->
-                Text(
-                    text = "• $highlight",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            highlights.forEach { highlight ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .size(5.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                    Text(
+                        text = highlight,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
