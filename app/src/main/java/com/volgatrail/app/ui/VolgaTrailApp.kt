@@ -3,6 +3,7 @@ package com.volgatrail.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -279,6 +280,13 @@ fun VolgaTrailApp(
                             onOpenExpenses = viewModel::openExpensesForTrip,
                             onAddExpense = { tripId -> viewModel.openNewExpenseDialog(tripId) },
                             onNotifyCopied = viewModel::showInfoMessage,
+                            onDialPhone = { phone ->
+                                appContext.startActivity(
+                                    Intent(Intent.ACTION_DIAL).apply {
+                                        data = Uri.fromParts("tel", phone, null)
+                                    }
+                                )
+                            },
                             onBack = viewModel::navigateBack
                         )
                         AppDestination.PACKING -> PackingScreen(
