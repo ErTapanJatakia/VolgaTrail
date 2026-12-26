@@ -156,7 +156,7 @@ jobs:
             "version": "2.1.0",
             "runs": [
               {
-                "tool": { "driver": { "name": "Detekt quality-only retirement" } },
+                "tool": { "driver": { "name": "detekt" } },
                 "results": []
               }
             ]
