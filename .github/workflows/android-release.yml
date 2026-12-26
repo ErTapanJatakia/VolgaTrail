@@ -19,26 +19,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation-action@v3
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0 cmdline-tools;latest
 
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
+      - name: Configure Gradle wrapper caching
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Verify required release signing secrets exist
         env:
@@ -60,7 +58,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/volgatrail-release.jks"
 
       - name: Run debug and release unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest
 
       - name: Assemble signed release APK
         env:
@@ -68,7 +66,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Clean up temporary keystore
         if: always()
@@ -105,7 +103,7 @@ jobs:
           rm -f release-verification-signature.txt
 
       - name: Upload signed release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VolgaTrail-release-${{ github.ref_name }}
           path: app/build/outputs/apk/release/app-release.apk
@@ -114,7 +112,7 @@ jobs:
 
       - name: Upload release verification metadata
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: VolgaTrail-release-verification-${{ github.ref_name }}
           path: release-verification/

@@ -614,13 +614,33 @@ class LocalTripStore(context: Context) : Closeable {
 
     fun importFrom(input: InputStream): BackupImportResult {
         val raw = readBoundedStream(input, MAX_BACKUP_BYTES)
-        val text = decodeStrictUtf8(raw)
-        return importBackupJsonText(text)
+        return try {
+            importBackupJsonText(decodeStrictUtf8(raw))
+        } finally {
+            raw.fill(0)
+        }
+    }
+
+    /**
+     * Fully validates a plaintext backup and returns its import counts without
+     * changing trips, records, preferences, or the SQLite schema.
+     */
+    fun previewBackup(input: InputStream): BackupImportResult {
+        val raw = readBoundedStream(input, MAX_BACKUP_BYTES)
+        return try {
+            importBackupJsonText(decodeStrictUtf8(raw), applyRestore = false)
+        } finally {
+            raw.fill(0)
+        }
     }
 
     fun importEncryptedFrom(input: InputStream, password: CharArray): BackupImportResult {
         val encrypted = readBoundedStream(input, MAX_BACKUP_BYTES + 1024)
-        val plaintext = BackupEncryption.decrypt(encrypted, password)
+        val plaintext = try {
+            BackupEncryption.decrypt(encrypted, password)
+        } finally {
+            encrypted.fill(0)
+        }
         return try {
             if (plaintext.size > MAX_BACKUP_BYTES) {
                 throw IllegalArgumentException("Decrypted backup exceeds the 10 MiB limit")
@@ -632,8 +652,32 @@ class LocalTripStore(context: Context) : Closeable {
         }
     }
 
+    /**
+     * Authenticates and fully validates an encrypted backup without applying it.
+     * Uses the existing VTB1 envelope and never retains the supplied passphrase.
+     */
+    fun previewEncryptedBackup(input: InputStream, password: CharArray): BackupImportResult {
+        val encrypted = readBoundedStream(input, MAX_BACKUP_BYTES + 1024)
+        val plaintext = try {
+            BackupEncryption.decrypt(encrypted, password)
+        } finally {
+            encrypted.fill(0)
+        }
+        return try {
+            if (plaintext.size > MAX_BACKUP_BYTES) {
+                throw IllegalArgumentException("Decrypted backup exceeds the 10 MiB limit")
+            }
+            importBackupJsonText(decodeStrictUtf8(plaintext), applyRestore = false)
+        } finally {
+            plaintext.fill(0)
+        }
+    }
+
     internal fun importBackupTextForTest(payload: String): BackupImportResult =
         importBackupJsonText(payload)
+
+    internal fun previewBackupTextForTest(payload: String): BackupImportResult =
+        importBackupJsonText(payload, applyRestore = false)
 
     private fun buildBackupPayloadBytes(): ByteArray {
         val db = dbHelper.openReadableSafely()
@@ -827,7 +871,7 @@ class LocalTripStore(context: Context) : Closeable {
         }
     }
 
-    private fun importBackupJsonText(text: String): BackupImportResult {
+    private fun importBackupJsonText(text: String, applyRestore: Boolean = true): BackupImportResult {
         val byteSize = text.toByteArray(Charsets.UTF_8).size
         if (byteSize > MAX_BACKUP_BYTES) {
             throw IllegalArgumentException("Backup exceeds the 10 MiB limit")
@@ -887,94 +931,97 @@ class LocalTripStore(context: Context) : Closeable {
         val contacts = parseContacts(optionalStrictArray(root, "emergencyContacts"), tripIds)
         val budgets = parseBudgets(optionalStrictArray(root, "tripBudgets"), tripIds)
 
-        // Atomic database replacement
-        val db = dbHelper.openWritableAndFinalizeLegacyMigration()
-        db.beginTransaction()
-        try {
-            db.delete("trip_budgets", null, null)
-            db.delete("emergency_contacts", null, null)
-            db.delete("travel_documents", null, null)
-            db.delete("accommodations", null, null)
-            db.delete("travel_segments", null, null)
-            db.delete("itinerary_events", null, null)
-            db.delete("expenses", null, null)
-            db.delete("packing_items", null, null)
-            db.delete("itinerary_stops", null, null)
-            db.delete("trips", null, null)
-
-            trips.forEach { trip ->
-                db.insertOrThrow(
-                    "trips",
-                    null,
-                    ContentValues().apply {
-                        put("id", trip.id)
-                        put("name", trip.name)
-                        put("destination", trip.destination)
-                        put("start_date", trip.startDate)
-                        put("end_date", trip.endDate)
-                        put("notes", trip.notes)
-                    }
-                )
-                trip.itineraryStops.forEachIndexed { position, stop ->
+        if (applyRestore) {
+            // Atomic database replacement
+            val db = dbHelper.openWritableAndFinalizeLegacyMigration()
+            db.beginTransaction()
+            try {
+                db.delete("trip_budgets", null, null)
+                db.delete("emergency_contacts", null, null)
+                db.delete("travel_documents", null, null)
+                db.delete("accommodations", null, null)
+                db.delete("travel_segments", null, null)
+                db.delete("itinerary_events", null, null)
+                db.delete("expenses", null, null)
+                db.delete("packing_items", null, null)
+                db.delete("itinerary_stops", null, null)
+                db.delete("trips", null, null)
+    
+                trips.forEach { trip ->
                     db.insertOrThrow(
-                        "itinerary_stops",
+                        "trips",
                         null,
                         ContentValues().apply {
-                            put("trip_id", trip.id)
-                            put("position", position)
-                            put("stop", stop)
+                            put("id", trip.id)
+                            put("name", trip.name)
+                            put("destination", trip.destination)
+                            put("start_date", trip.startDate)
+                            put("end_date", trip.endDate)
+                            put("notes", trip.notes)
+                        }
+                    )
+                    trip.itineraryStops.forEachIndexed { position, stop ->
+                        db.insertOrThrow(
+                            "itinerary_stops",
+                            null,
+                            ContentValues().apply {
+                                put("trip_id", trip.id)
+                                put("position", position)
+                                put("stop", stop)
+                            }
+                        )
+                    }
+                }
+                expenses.forEach { expense ->
+                    db.insertOrThrow(
+                        "expenses",
+                        null,
+                        ContentValues().apply {
+                            put("id", expense.id)
+                            put("title", expense.title)
+                            put("amount", expense.amount)
+                            if (expense.tripId != null) put("trip_id", expense.tripId) else putNull("trip_id")
                         }
                     )
                 }
+                packing.forEach { item ->
+                    db.insertOrThrow(
+                        "packing_items",
+                        null,
+                        ContentValues().apply {
+                            put("id", item.id)
+                            put("label", item.label)
+                            put("packed", if (item.packed) 1 else 0)
+                        }
+                    )
+                }
+                itinerary.forEach { insertItineraryEvent(db, it) }
+                segments.forEach { insertTravelSegment(db, it) }
+                stays.forEach { insertAccommodation(db, it) }
+                documents.forEach { insertTravelDocument(db, it) }
+                contacts.forEach { insertEmergencyContact(db, it) }
+                budgets.forEach { insertTripBudget(db, it) }
+    
+                englishPref?.let {
+                    VolgaTrailDatabaseHelper.upsertPreference(db, VolgaTrailDatabaseHelper.PREF_ENGLISH, it.toString())
+                }
+                when {
+                    packingInitPref != null -> VolgaTrailDatabaseHelper.upsertPreference(
+                        db,
+                        VolgaTrailDatabaseHelper.PREF_PACKING_INITIALIZED,
+                        packingInitPref.toString()
+                    )
+                    packing.isNotEmpty() -> VolgaTrailDatabaseHelper.upsertPreference(
+                        db,
+                        VolgaTrailDatabaseHelper.PREF_PACKING_INITIALIZED,
+                        "true"
+                    )
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
             }
-            expenses.forEach { expense ->
-                db.insertOrThrow(
-                    "expenses",
-                    null,
-                    ContentValues().apply {
-                        put("id", expense.id)
-                        put("title", expense.title)
-                        put("amount", expense.amount)
-                        if (expense.tripId != null) put("trip_id", expense.tripId) else putNull("trip_id")
-                    }
-                )
-            }
-            packing.forEach { item ->
-                db.insertOrThrow(
-                    "packing_items",
-                    null,
-                    ContentValues().apply {
-                        put("id", item.id)
-                        put("label", item.label)
-                        put("packed", if (item.packed) 1 else 0)
-                    }
-                )
-            }
-            itinerary.forEach { insertItineraryEvent(db, it) }
-            segments.forEach { insertTravelSegment(db, it) }
-            stays.forEach { insertAccommodation(db, it) }
-            documents.forEach { insertTravelDocument(db, it) }
-            contacts.forEach { insertEmergencyContact(db, it) }
-            budgets.forEach { insertTripBudget(db, it) }
-
-            englishPref?.let {
-                VolgaTrailDatabaseHelper.upsertPreference(db, VolgaTrailDatabaseHelper.PREF_ENGLISH, it.toString())
-            }
-            when {
-                packingInitPref != null -> VolgaTrailDatabaseHelper.upsertPreference(
-                    db,
-                    VolgaTrailDatabaseHelper.PREF_PACKING_INITIALIZED,
-                    packingInitPref.toString()
-                )
-                packing.isNotEmpty() -> VolgaTrailDatabaseHelper.upsertPreference(
-                    db,
-                    VolgaTrailDatabaseHelper.PREF_PACKING_INITIALIZED,
-                    "true"
-                )
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+    
         }
 
         return BackupImportResult(

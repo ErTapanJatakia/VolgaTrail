@@ -1,6 +1,7 @@
 package com.volgatrail.app
 
 import android.content.Context
+import java.io.ByteArrayInputStream
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -855,6 +856,40 @@ class BackupValidationTest {
         assertRejectedWithoutReplacement(backup(
             contacts = """[{"id":6,"tripId":2,"name":"Host","phone":123456}]"""
         ))
+    }
+
+
+    @Test
+    fun plaintextAndEncryptedPreviewValidateWithoutMutatingExistingData() {
+        val payload = backup()
+        val originalTrips = store.loadTrips()
+        val originalEnglish = store.loadEnglish()
+        val originalIntegrity = store.verifyDatabaseIntegrity()
+
+        val plaintextPreview = store.previewBackup(
+            ByteArrayInputStream(payload.toByteArray(Charsets.UTF_8))
+        )
+        assertEquals(1, plaintextPreview.tripsImported)
+        assertEquals("Keep existing", store.loadTrips().single().name)
+        assertEquals(originalTrips, store.loadTrips())
+        assertEquals(originalEnglish, store.loadEnglish())
+        assertEquals(originalIntegrity, store.verifyDatabaseIntegrity())
+
+        val passphrase = "VolgaTrail preview passphrase".toCharArray()
+        val encrypted = BackupEncryption.encrypt(payload.toByteArray(Charsets.UTF_8), passphrase)
+        try {
+            val encryptedPreview = store.previewEncryptedBackup(
+                ByteArrayInputStream(encrypted),
+                passphrase
+            )
+            assertEquals(1, encryptedPreview.tripsImported)
+            assertEquals(originalTrips, store.loadTrips())
+            assertEquals(originalEnglish, store.loadEnglish())
+            assertEquals(originalIntegrity, store.verifyDatabaseIntegrity())
+        } finally {
+            encrypted.fill(0)
+            passphrase.fill('\u0000')
+        }
     }
 
 }
