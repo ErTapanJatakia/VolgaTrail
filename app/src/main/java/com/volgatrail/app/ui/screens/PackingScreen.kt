@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +61,7 @@ import com.volgatrail.app.ui.localization.AppStrings.tr
 import com.volgatrail.app.ui.state.PackingFilter
 import com.volgatrail.app.ui.state.VolgaTrailUiState
 import com.volgatrail.app.ui.state.filterPackingItems
+import com.volgatrail.app.ui.state.formatPackingListForSharing
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -71,6 +74,7 @@ fun PackingScreen(
     onRemoveItem: (PackingItem) -> Unit,
     onAddItem: () -> Unit,
     onSelectFilter: (PackingFilter) -> Unit,
+    onSharePackingList: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val english = state.english
@@ -146,6 +150,26 @@ fun PackingScreen(
                             style = MaterialTheme.typography.bodyMedium.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (packing.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                onSharePackingList(
+                                    formatPackingListForSharing(
+                                        items = packing,
+                                        english = english
+                                    )
+                                )
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .heightIn(min = 48.dp)
+                                .testTag("packing_share_button")
+                        ) {
+                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text(tr(english, "Поделиться", "Share"))
+                        }
                     }
                     Button(
                         onClick = onAddItem,
