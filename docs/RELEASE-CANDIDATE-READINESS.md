@@ -210,3 +210,24 @@ The hardcoded-information warning at decompiled `ModuleEntry.java:100` maps thro
 One separate opaque MobSF hash-like `secrets` indicator remains unresolved: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. Do not mark MobSF secret-free until it is reconciled. A production-signed release APK scan and signing-certificate verification are still required.
 
 PR #19 remains draft/open/unmerged. Main remains unchanged. Core physical-device acceptance is DONE by user confirmation; specialised TalkBack, Switch Access, magnification and keyboard traversal remain pending. No production signing, RuStore upload or publication has occurred or been authorised.
+
+
+## Exact-head CI and security status — 2026-12-26 (ff172cb)
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Android CI full verification | **PASS** | [Run 51963780198](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780198) |
+| Debug / release tests | **PASS** | 181/181 each; zero failures, errors or skips in JUnit artifacts |
+| Independent installable debug APK | **PASS** | [Run 51963780198](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780198); debug-signed artifact only |
+| CodeQL | **PASS** | [Run 51963780169](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780169) |
+| Gitleaks | **PASS** | [Run 51963780154](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780154) |
+| Dependency Review | **PASS** | [Run 51963780231](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780231) |
+| Gradle dependency submission | **PASS** | [Run 51963773298](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963773298) |
+| JaCoCo lines / branches | **83.27% / 57.51%** | 9,626/11,560 lines; 2,167/3,768 branches |
+| Runtime dependency scan | **0 findings** | 28 components; Grype 0, OSV 0 |
+| Gradle build/plugin dependency scan | **REMEDIATION OPEN** | 408 components; Grype 20 / 19 rule IDs; OSV 20 / 19 rule IDs |
+| MobSF debug scan | **PARTIALLY TRIAGED** | 0 trackers; no network-security findings; SQLite and ModuleEntry reviewed; opaque hash unresolved |
+
+MobSF's `ModuleEntry.java:100` warning maps to `TripDetailScreen.kt:615–621`, a private UI metadata data class containing key/title/subtitle/badge/icon/callback fields. It is dispositioned as a source-mapped false positive. The generic SQLite warning has been source-reviewed for the reported query families. One separate opaque MobSF hash-like indicator remains unresolved: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`; it was not found as a literal in the extracted DEX files or MobSF string inventory, and its origin is not yet established. Do not mark the scan secret-free. Production-signed release scanning and signing-certificate verification remain pending.
+
+PR #19 remains draft/open/unmerged. Main is unchanged. Core physical-device acceptance remains DONE by user confirmation; specialised accessibility assessments remain pending. No production signing, RuStore upload or publication has occurred or been authorised.
