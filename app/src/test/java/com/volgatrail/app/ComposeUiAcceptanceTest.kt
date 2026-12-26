@@ -6,6 +6,8 @@ import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Looper
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -77,6 +80,33 @@ class ComposeUiAcceptanceTest {
             composeRule.onNodeWithTag("branded_splash_continue_button").performClick()
             composeRule.waitForIdle()
         }
+    }
+
+
+    @Test
+    fun scaffoldContentRemainsInsideSystemNavigationSafeArea() {
+        dismissLaunchSplash()
+        val rootBounds = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val contentBounds = composeRule.onNodeWithTag("scaffold_safe_content")
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val rootInsets = ViewCompat.getRootWindowInsets(
+            composeRule.activity.window.decorView
+        )
+        val density = composeRule.activity.resources.displayMetrics.density
+        val statusInsetDp = (rootInsets
+            ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0) / density
+        val navigationInsetDp = (rootInsets
+            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0) / density
+
+        assertTrue(
+            "Scaffold content must start below the status bar",
+            contentBounds.top >= rootBounds.top + statusInsetDp - 1f
+        )
+        assertTrue(
+            "Scaffold content must remain above the system navigation/gesture area",
+            contentBounds.bottom <= rootBounds.bottom - navigationInsetDp + 1f
+        )
     }
 
     @Test

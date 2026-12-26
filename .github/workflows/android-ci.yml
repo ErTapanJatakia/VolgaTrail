@@ -2,7 +2,7 @@ name: VolgaTrail Android CI
 
 on:
   pull_request:
-    branches: [main, automation/quality-baseline-mainline-port, automation/agp-9-5-3-kotlin-2-5-migration, feature/offline-trip-sharing]
+    branches: [main, automation/quality-baseline-mainline-port, automation/agp-9-5-3-kotlin-2-5-migration, feature/offline-trip-sharing, feature/system-bar-safe-layout, feature/offline-calendar-packing-exports]
   push:
     branches: [main]
   workflow_dispatch:
