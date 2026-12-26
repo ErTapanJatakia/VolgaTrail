@@ -251,3 +251,12 @@ The MobSF `secrets` indicator `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e
 - R8's own implementation documents this marker as a synthetic-class marker. Its version hash is derived from R8's synthetic naming/version scheme and is used to reject incompatible markers; see [R8 SyntheticMarker.java](https://r8.googlesource.com/r8.git/%2B/5f7b8d6470ba71ed5f2409076d7ed3669d8f232f/src/main/java/com/android/tools/r8/synthesis/SyntheticMarker.java) and [the R8 change introducing versioned synthetic markers](https://r8.googlesource.com/r8.git/%2B/0b159b15433baa592d135f1d396fa2878a90c7a8%5E%21/).
 
 Disposition: **false positive for this specific MobSF hash indicator**, supported by DEX-level ownership and upstream R8 implementation. Do not suppress broader secret scanning. The separate MobSF source-review observations remain scoped as previously documented, and a production-signed release scan plus signing-certificate verification are still pending.
+
+
+## Build/plugin dependency remediation decision — 2026-12-26
+
+The alpha.7 candidate's remaining Grype/OSV findings are in the Gradle build/plugin dependency graph (403 components; 9 results / 9 rule IDs in each scanner), not in the 28-component app runtime SBOM (zero Grype/OSV results). The mapped parents are Jetifier Processor, HttpMime/Commons Compress, bundletool, and AGP 9.5.3 tool components.
+
+No broad `resolutionStrategy.force`, global substitution, or scanner suppression has been applied. These dependencies are owned by build plugins; forcing JDOM2, HttpClient, Commons Lang, jose4j, Guava, or Bouncy Castle versions without proving the plugin classpath remains compatible could destabilize the build or signing/resource tooling. The official AGP 9.5 release notes list 9.5.3 and state that no public issues were marked fixed in that patch: https://developer.android.com/build/releases/agp-9-5-0-release-notes . No later stable AGP patch with a verified remediation of these exact parent paths has been established in this review.
+
+Disposition: **deferred, non-runtime build-tool supply-chain remediation**. Owner: build/toolchain maintenance. Next trigger: a stable upstream AGP / bundletool / Jetifier / parent-component release that updates the affected dependency paths, or a narrowly scoped substitution proven by full debug/release CI, SBOM diff, and signing/resource-task validation. This remains a pre-release security review item; it is not represented as remediated.
