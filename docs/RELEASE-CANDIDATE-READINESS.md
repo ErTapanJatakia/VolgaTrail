@@ -329,3 +329,13 @@ The candidate APK is suitable for focused physical smoke testing of the PR #20/#
 5. Scroll a long secondary screen and confirm its final controls remain above the navigation area.
 
 PR #21 remains open, draft and unmerged. PR #20, #18 and #19 also remain open/unmerged. No production signing, RuStore upload or publication has occurred.
+
+
+## Follow-up feature implementation — offline calendar and packing exports (PR pending CI)
+
+A separate feature branch adds two device-mediated export actions:
+
+- **Itinerary calendar:** RFC 5545 calendar payload with selected-trip event filtering, chronological ordering, all-day/timed events, UTF-8 line folding, escaped text, opaque stable UIDs, and no free-form notes or unrelated trip modules. Because the app stores no IANA zone, event times are exported as floating local times rather than guessing a destination zone.
+- **Packing list sharing:** bilingual plain-text export with packed state and count summary; internal IDs and unrelated trip data are excluded, and line breaks/control characters are normalised.
+
+Both open Android Sharesheet using \`text/calendar\` and \`text/plain\` respectively. New formatter and Compose UI tests cover the export payloads and user-mediated handoff. This work is on \`feature/offline-calendar-packing-exports\`, stacked on PR #21; it is not yet CI-validated and must not be treated as part of the already-built PR #21 APK. Physical test of the new share targets should wait until this branch's CI and a new APK artifact pass. See \`docs/OFFLINE-EXPORTS.md\`.

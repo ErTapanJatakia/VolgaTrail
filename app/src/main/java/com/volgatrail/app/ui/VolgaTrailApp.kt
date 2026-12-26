@@ -291,6 +291,26 @@ fun VolgaTrailApp(
                                     }
                                 )
                             },
+                            onExportCalendar = { content ->
+                                val calendarIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/calendar"
+                                    putExtra(
+                                        Intent.EXTRA_SUBJECT,
+                                        tr(
+                                            state.english,
+                                            "Календарь поездки: " + state.selectedTrip?.name.orEmpty(),
+                                            "Trip calendar: " + state.selectedTrip?.name.orEmpty()
+                                        )
+                                    )
+                                    putExtra(Intent.EXTRA_TEXT, content)
+                                }
+                                appContext.startActivity(
+                                    Intent.createChooser(
+                                        calendarIntent,
+                                        tr(state.english, "Экспорт календаря", "Export calendar")
+                                    )
+                                )
+                            },
                             onBack = viewModel::navigateBack
                         )
                         AppDestination.PACKING -> PackingScreen(
@@ -299,7 +319,23 @@ fun VolgaTrailApp(
                             onEditItem = viewModel::openEditPackingDialog,
                             onRemoveItem = viewModel::removePackingItem,
                             onAddItem = viewModel::openPackingDialog,
-                            onSelectFilter = viewModel::setPackingFilter
+                            onSelectFilter = viewModel::setPackingFilter,
+                            onSharePackingList = { content ->
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        Intent.EXTRA_SUBJECT,
+                                        tr(state.english, "Список вещей VolgaTrail", "VolgaTrail packing list")
+                                    )
+                                    putExtra(Intent.EXTRA_TEXT, content)
+                                }
+                                appContext.startActivity(
+                                    Intent.createChooser(
+                                        shareIntent,
+                                        tr(state.english, "Поделиться списком вещей", "Share packing list")
+                                    )
+                                )
+                            }
                         )
                         AppDestination.EXPENSES -> ExpensesScreen(
                             state = state,

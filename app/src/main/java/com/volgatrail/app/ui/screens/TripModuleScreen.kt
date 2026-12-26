@@ -74,6 +74,7 @@ import com.volgatrail.app.ui.localization.AppStrings.tr
 import com.volgatrail.app.ui.state.TripModuleType
 import com.volgatrail.app.ui.state.VolgaTrailUiState
 import com.volgatrail.app.ui.state.computeBudgetSnapshot
+import com.volgatrail.app.ui.state.formatTripCalendarIcs
 import com.volgatrail.app.ui.state.sortAccommodationsChronologically
 import com.volgatrail.app.ui.state.sortAndGroupItineraryByDate
 import com.volgatrail.app.ui.state.sortContactsByName
@@ -100,6 +101,7 @@ fun TripModuleScreen(
     onAddExpense: (Long) -> Unit,
     onNotifyCopied: (String) -> Unit,
     onDialPhone: (String) -> Unit,
+    onExportCalendar: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -172,6 +174,27 @@ fun TripModuleScreen(
                             .align(Alignment.CenterVertically)
                             .padding(end = 8.dp)
                     )
+                    if (module == TripModuleType.ITINERARY && detail.events.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                onExportCalendar(
+                                    formatTripCalendarIcs(
+                                        trip = trip,
+                                        events = detail.events,
+                                        english = english
+                                    )
+                                )
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .heightIn(min = 48.dp)
+                                .testTag("itinerary_export_calendar_button")
+                        ) {
+                            Icon(Icons.Outlined.EventNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text(tr(english, "Календарь", "Calendar"))
+                        }
+                    }
                     Button(
                         onClick = {
                             when (module) {
