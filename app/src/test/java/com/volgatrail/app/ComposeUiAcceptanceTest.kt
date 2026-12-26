@@ -244,8 +244,8 @@ class ComposeUiAcceptanceTest {
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
-        val calendarChooser = Shadows.shadowOf(composeRule.activity).nextStartedActivity
-        val calendarShare = calendarChooser.getParcelableExtra(Intent.EXTRA_INTENT) as Intent
+        val calendarChooser = requireNotNull(Shadows.shadowOf(composeRule.activity).nextStartedActivity)
+        val calendarShare = requireNotNull(calendarChooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
         assertEquals("text/calendar", calendarShare.type)
         assertTrue(calendarShare.getStringExtra(Intent.EXTRA_TEXT).orEmpty().contains("SUMMARY:Набережная"))
         composeRule.onNodeWithTag("top_bar_back_button").performClick()
@@ -362,8 +362,8 @@ class ComposeUiAcceptanceTest {
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
-        val packingChooser = Shadows.shadowOf(composeRule.activity).nextStartedActivity
-        val packingShare = packingChooser.getParcelableExtra(Intent.EXTRA_INTENT) as Intent
+        val packingChooser = requireNotNull(Shadows.shadowOf(composeRule.activity).nextStartedActivity)
+        val packingShare = requireNotNull(packingChooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
         assertEquals("text/plain", packingShare.type)
         assertTrue(packingShare.getStringExtra(Intent.EXTRA_TEXT).orEmpty().contains("Фонарик"))
 
