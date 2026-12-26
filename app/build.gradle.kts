@@ -1,6 +1,8 @@
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.FailOnSeverity
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.api.tasks.testing.Test
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
     id("com.android.application")
@@ -81,6 +83,16 @@ detekt {
     parallel.set(true)
     failOnSeverity.set(FailOnSeverity.Never)
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+}
+
+// Robolectric defines app classes in a sandbox classloader without a CodeSource.
+// JaCoCo skips those classes unless no-location instrumentation is enabled.
+// Exclude JDK internals: instrumenting generated JDK classes can break the test JVM.
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
 }
 
 tasks.withType<Detekt>().configureEach {
