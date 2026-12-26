@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
@@ -463,6 +464,7 @@ fun EmergencyContactCard(
     contact: EmergencyContact,
     english: Boolean,
     onCopyPhone: (String) -> Unit,
+    onDialPhone: (String) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -545,6 +547,17 @@ fun EmergencyContactCard(
                         text = contact.phone,
                         style = MaterialTheme.typography.titleMedium.tabular(),
                         color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                IconButton(
+                    onClick = { onDialPhone(contact.phone) },
+                    modifier = Modifier.testTag("contact_dial_${contact.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Call,
+                        contentDescription = tr(english, "Открыть номер в телефоне", "Open number in dialer"),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
                 IconButton(

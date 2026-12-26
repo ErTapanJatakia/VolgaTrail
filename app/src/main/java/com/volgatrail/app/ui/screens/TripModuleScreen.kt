@@ -99,6 +99,7 @@ fun TripModuleScreen(
     onOpenExpenses: (Long) -> Unit,
     onAddExpense: (Long) -> Unit,
     onNotifyCopied: (String) -> Unit,
+    onDialPhone: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -374,6 +375,7 @@ fun TripModuleScreen(
                                         tr(english, "Номер скопирован", "Phone number copied")
                                     )
                                 },
+                                onDialPhone = onDialPhone,
                                 onEdit = { editingContact = contact; showContactDialog = true },
                                 onDelete = { pendingDeleteContact = contact }
                             )

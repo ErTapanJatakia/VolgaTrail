@@ -273,3 +273,17 @@ Status: **deferred build-tool supply-chain risk; not a runtime dependency findin
 A review found that the signed-release workflow had pinned Gradle 8.9 through `setup-gradle` and called the system `gradle` executable, bypassing the repository's checksum-pinned wrapper. This was incompatible with both candidate toolchains: AGP 8.13.x requires Gradle 8.13 or newer, while AGP 9.5.3 requires Gradle 9.6 or newer. The workflow now uses `./gradlew` for debug/release unit tests and release APK assembly, and no longer overrides the wrapper version.
 
 The Android CI verification job now statically checks that the signed-release workflow continues to use the repository wrapper. This is a workflow correction only. The signed-release workflow was not dispatched, no production keystore was accessed, and no APK was signed or published.
+
+
+## Offline itinerary sharing feature — implementation candidate (2026-12-27)
+
+A stacked feature PR adds two trip-detail actions: **Share** opens Android's native Sharesheet; **Copy** writes the same generated itinerary text to the system clipboard. Russian and English output is supported. Events and transport segments are sorted chronologically, and line breaks/control characters are sanitized in single-line fields.
+
+Privacy boundary: the generated share text excludes free-form trip/event/transport notes, booking references, accommodation details, travel-document metadata, emergency contacts and phone numbers, budgets, and expenses. It includes only trip name/destination/dates, planned stops, scheduled event titles/times/locations, and transport route/timing. The action is user-initiated; the app does not upload or transmit data itself. No new permission, backend, network access, dependency or database migration is introduced.
+
+Automated coverage includes three formatter unit tests (bilingual output, chronological ordering, private-field exclusions, mismatched detail protection, and line-break sanitization) plus a Compose UI clipboard integration assertion. Full debug/release CI, lint, Detekt, CodeQL, Gitleaks and Dependency Review are pending on PR #20. This is not yet marked validated or merged.
+
+
+## Emergency contact dialer handoff — implementation candidate (2026-12-27)
+
+The emergency-contact card now exposes an accessible dialer action. It uses Android `ACTION_DIAL` with the saved phone number; it does not initiate a call and does not require `CALL_PHONE`. The existing copy-number action remains. A Compose integration assertion verifies the dial intent action and telephone URI. This is user-initiated and remains fully offline. CI validation is pending on PR #20.

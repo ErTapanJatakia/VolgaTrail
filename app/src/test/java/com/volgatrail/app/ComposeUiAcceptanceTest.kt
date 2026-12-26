@@ -1,6 +1,10 @@
 package com.volgatrail.app
 
 import android.content.Context
+import android.content.ClipboardManager
+import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -121,6 +127,25 @@ class ComposeUiAcceptanceTest {
             .performClick()
         composeRule.waitForIdle()
 
+        // Share and copy actions are available on the trip detail screen.
+        composeRule.onNodeWithTag("trip_detail_share_itinerary_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_detail_copy_itinerary_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        val copiedItinerary = RuntimeEnvironment.getApplication()
+            .getSystemService(ClipboardManager::class.java)
+            ?.primaryClip
+            ?.getItemAt(0)
+            ?.coerceToText(RuntimeEnvironment.getApplication())
+            ?.toString()
+            .orEmpty()
+        assertTrue("Copied itinerary should include trip name", copiedItinerary.contains("Казань на выходные"))
+        assertTrue("Copied itinerary should include destination", copiedItinerary.contains("Казань"))
+
         // Edit trip title from Trip Detail.
         composeRule.onNodeWithTag("trip_detail_edit_button").performScrollTo().performClick()
         composeRule.onNodeWithTag("trip_name_input")
@@ -223,6 +248,31 @@ class ComposeUiAcceptanceTest {
         composeRule.onNodeWithTag("contact_save_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasText("Администратор")).assertIsDisplayed()
+        val savedContact = LocalTripStore(RuntimeEnvironment.getApplication()).use {
+            it.loadEmergencyContacts(trip.id).single()
+        }
+        composeRule.onNodeWithTag("contact_copy_${savedContact.id}")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("contact_dial_${savedContact.id}")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        val dialIntent = Shadows.shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals("Emergency contact action should open the dialer, not place a call", Intent.ACTION_DIAL, dialIntent.action)
+        assertEquals("+78461234567", dialIntent.data?.schemeSpecificPart)
+        val requestedPermissions = RuntimeEnvironment.getApplication().packageManager
+            .getPackageInfo(
+                RuntimeEnvironment.getApplication().packageName,
+                PackageManager.GET_PERMISSIONS
+            )
+            .requestedPermissions
+            .orEmpty()
+        assertFalse(
+            "Dialer handoff must not request direct-call permission",
+            requestedPermissions.contains(Manifest.permission.CALL_PHONE)
+        )
         composeRule.onNodeWithTag("top_bar_back_button").performClick()
 
         // Budget CRUD + navigation to filtered Expenses screen

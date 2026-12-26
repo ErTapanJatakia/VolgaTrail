@@ -19,23 +19,27 @@ VolgaTrail is being developed in this repository using the existing Roamora proj
 - Maintain a reusable packing checklist with saved completion state
 - Record trip expenses in Russian rubles, link them to trips and view totals
 - Browse seven bundled bilingual destination guides with offline city and regional search
-- Persist trip, checklist and expense data locally on the device
-- Adaptive Compose layouts for phone and tablet form factors
+- Maintain structured itineraries, transport segments, accommodation, travel documents, emergency contacts and trip budgets
+- Share or copy a bilingual, privacy-conscious itinerary summary through Android Sharesheet or clipboard
+- Open saved emergency contact numbers in Android's dialer for user-reviewed calling, without direct-call permission
+- Export only planned stops, scheduled events and transport timing; private notes, booking references, accommodation details, documents, emergency contacts, budgets and expenses are excluded
+- Export and restore local backups, including optional passphrase-protected encrypted backups
+- Use ten Russia-inspired themes, accessibility preferences and adaptive phone/tablet layouts
 
-The initial offline guide catalogue covers Moscow, Saint Petersburg, Kazan, Nizhny Novgorod, Yekaterinburg, Sochi and Kaliningrad. Guide notes are evergreen planning prompts; schedules, prices and access rules must be checked separately. Itinerary sharing remains a future expansion item.
+The offline guide catalogue covers Moscow, Saint Petersburg, Kazan, Nizhny Novgorod, Yekaterinburg, Sochi and Kaliningrad. Guide notes are evergreen planning prompts; schedules, prices and access rules must be checked separately.
 
 ## Build
 
-The project uses JDK 17, Android Gradle Plugin 8.7.3 and Gradle 8.9.
+The project uses JDK 17 and the repository's checksum-pinned Gradle Wrapper. Always use the wrapper so local builds match CI.
 
 ```bash
-gradle test
-gradle assembleDebug
+./gradlew test
+./gradlew assembleDebug
 ```
 
 The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions runs a focused Android test/build workflow for relevant changes. Release signing will be configured separately with a VolgaTrail-specific keystore and GitHub Actions secrets; private signing material must never be committed.
+GitHub Actions validates debug/release compilation and tests, lint, offline boundaries, APK metadata, static analysis and dependency/security scans. Production signing uses a VolgaTrail-specific keystore held only in GitHub Actions secrets; private signing material must never be committed.
 
 ## Privacy and offline operation
 

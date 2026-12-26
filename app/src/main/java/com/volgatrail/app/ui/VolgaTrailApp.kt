@@ -1,5 +1,10 @@
 package com.volgatrail.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -225,6 +230,36 @@ fun VolgaTrailApp(
                             onOpenExpenses = viewModel::openExpensesForTrip,
                             onOpenPacking = { viewModel.navigateTo(AppDestination.PACKING) },
                             onAddExpense = { tripId -> viewModel.openNewExpenseDialog(tripId) },
+                            onShareItinerary = { content ->
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        Intent.EXTRA_SUBJECT,
+                                        tr(
+                                            state.english,
+                                            "Маршрут поездки: " + state.selectedTrip?.name.orEmpty(),
+                                            "Trip itinerary: " + state.selectedTrip?.name.orEmpty()
+                                        )
+                                    )
+                                    putExtra(Intent.EXTRA_TEXT, content)
+                                }
+                                appContext.startActivity(
+                                    Intent.createChooser(
+                                        shareIntent,
+                                        tr(state.english, "Поделиться маршрутом", "Share itinerary")
+                                    )
+                                )
+                            },
+                            onCopyItinerary = { content ->
+                                appContext.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                                    ClipData.newPlainText("VolgaTrail itinerary", content)
+                                )
+                                Toast.makeText(
+                                    appContext,
+                                    tr(state.english, "Маршрут скопирован", "Itinerary copied"),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            },
                             onBack = viewModel::navigateBack
                         )
                         AppDestination.TRIP_MODULE -> TripModuleScreen(
@@ -244,6 +279,13 @@ fun VolgaTrailApp(
                             onOpenExpenses = viewModel::openExpensesForTrip,
                             onAddExpense = { tripId -> viewModel.openNewExpenseDialog(tripId) },
                             onNotifyCopied = viewModel::showInfoMessage,
+                            onDialPhone = { phone ->
+                                appContext.startActivity(
+                                    Intent(Intent.ACTION_DIAL).apply {
+                                        data = Uri.fromParts("tel", phone, null)
+                                    }
+                                )
+                            },
                             onBack = viewModel::navigateBack
                         )
                         AppDestination.PACKING -> PackingScreen(
