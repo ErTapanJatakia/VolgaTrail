@@ -239,6 +239,15 @@ class ComposeUiAcceptanceTest {
         composeRule.onNodeWithTag("event_save_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasText("Набережная")).assertIsDisplayed()
+        composeRule.onNodeWithTag("itinerary_export_calendar_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        val calendarChooser = Shadows.shadowOf(composeRule.activity).nextStartedActivity
+        val calendarShare = calendarChooser.getParcelableExtra(Intent.EXTRA_INTENT) as Intent
+        assertEquals("text/calendar", calendarShare.type)
+        assertTrue(calendarShare.getStringExtra(Intent.EXTRA_TEXT).orEmpty().contains("SUMMARY:Набережная"))
         composeRule.onNodeWithTag("top_bar_back_button").performClick()
 
         // Travel segments CRUD
@@ -348,6 +357,15 @@ class ComposeUiAcceptanceTest {
                 useUnmergedTree = true
             ).fetchSemanticsNodes().isNotEmpty()
         )
+        composeRule.onNodeWithTag("packing_share_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        val packingChooser = Shadows.shadowOf(composeRule.activity).nextStartedActivity
+        val packingShare = packingChooser.getParcelableExtra(Intent.EXTRA_INTENT) as Intent
+        assertEquals("text/plain", packingShare.type)
+        assertTrue(packingShare.getStringExtra(Intent.EXTRA_TEXT).orEmpty().contains("Фонарик"))
 
         // Appearance screen: language & theme RadioButton semantics + backup entry points.
         composeRule.onNodeWithTag("appearance_button").performClick()
