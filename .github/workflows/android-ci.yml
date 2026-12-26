@@ -2,7 +2,7 @@ name: VolgaTrail Android CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, automation/quality-baseline-mainline-port]
   push:
     branches: [main]
   workflow_dispatch:
