@@ -266,3 +266,10 @@ The latest validated alpha.7 build/plugin graph contains 403 components and 9 Gr
 No global dependency forcing or scanner suppression has been introduced. The affected libraries are owned by build plugins; forcing versions without compatibility evidence risks breaking Gradle/AGP internals, resource processing, bundle tooling, or signing. The official AGP 9.5 release notes list 9.5.3 and state that no public issues were marked fixed in that patch: https://developer.android.com/build/releases/agp-9-5-0-release-notes .
 
 Status: **deferred build-tool supply-chain risk; not a runtime dependency finding and not remediated**. Reopen when a stable upstream toolchain/component patch is available, or when a narrow substitution can pass full debug/release tests, dependency scans, and signing/resource-task validation. This remains a pre-publication review item.
+
+
+## Signed-release workflow toolchain alignment — 2026-12-26
+
+A review found that the signed-release workflow had pinned Gradle 8.9 through `setup-gradle` and called the system `gradle` executable, bypassing the repository's checksum-pinned wrapper. This was incompatible with both candidate toolchains: AGP 8.13.x requires Gradle 8.13 or newer, while AGP 9.5.3 requires Gradle 9.6 or newer. The workflow now uses `./gradlew` for debug/release unit tests and release APK assembly, and no longer overrides the wrapper version.
+
+The Android CI verification job now statically checks that the signed-release workflow continues to use the repository wrapper. This is a workflow correction only. The signed-release workflow was not dispatched, no production keystore was accessed, and no APK was signed or published.
