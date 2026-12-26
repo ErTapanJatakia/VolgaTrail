@@ -294,3 +294,6 @@ The emergency-contact card now exposes an accessible dialer action. It uses Andr
 The phone Scaffold now applies Android `WindowInsets.safeDrawing` to its bottom and horizontal content edges. The top bar continues to consume the top safe inset itself. This is important on secondary screens that do not display the app's bottom navigation bar: their scrollable content must not extend behind the system navigation buttons or gesture handle. The same phone layout also respects horizontal display-cutout/gesture safe areas. Tablet navigation-rail handling remains unchanged.
 
 A Compose acceptance assertion checks that the Scaffold content viewport ends above the reported Android navigation-bar inset. The app retains edge-to-edge rendering so system bars can remain visually integrated with the selected theme; content, controls and scrollable material must not be obscured by those bars. Physical verification should include gesture navigation and three-button navigation, plus a secondary screen with long content.
+
+
+The acceptance condition covers both ends of the display: the status-bar/cutout region is reserved by the top app bar, while the navigation-bar/gesture region is reserved by the Scaffold content insets. System-bar backgrounds may extend edge-to-edge, but interactive or informational app content must not be drawn beneath either system bar.
