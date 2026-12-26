@@ -141,10 +141,15 @@ fun VolgaTrailApp(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
         }
 
+        // Keep all phone content inside Android's safe drawing area. The top bar
+        // consumes the top inset itself; Scaffold applies bottom and horizontal
+        // insets to the content viewport, including secondary screens without a
+        // bottom navigation bar. This avoids drawing behind gesture/navigation
+        // controls and display cutouts on edge-to-edge devices.
         val scaffoldInsets = if (useNavigationRail) {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
         } else {
-            WindowInsets(0, 0, 0, 0)
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
         }
 
         val isSecondaryScreen = !state.currentDestination.isPrimary
@@ -457,6 +462,7 @@ fun VolgaTrailApp(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .testTag("scaffold_safe_content")
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding)
                         .onGloballyPositioned { coords ->
