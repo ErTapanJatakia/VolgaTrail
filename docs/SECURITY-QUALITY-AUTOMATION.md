@@ -238,3 +238,16 @@ PR #19 remains draft/open/unmerged. No signing, RuStore upload or publication is
 - Runtime SBOM: 28 components; Grype 0, OSV 0. Gradle build/plugin SBOM: 403 components; Grype 9 results / 9 rule IDs; OSV 9 results / 9 rule IDs. This is reduced from the previous alpha.8 candidate (408 components; 20 Grype and 20 OSV results, 19 unique rule IDs each), but build-time advisories remain unresolved.
 - Remaining build graph parents include JDOM2 2.0.6 under Jetifier Processor; HttpClient 4.5.6 under HttpMime 4.5.6; Commons Lang 3.16.0 under Commons Compress 1.27.1; jose4j 0.9.5 under bundletool 1.18.3; Guava 33.4.0-jre under AGP 9.5.3 tool components; and Bouncy Castle 1.80.2 under AGP 9.5.3 apkzlib/builder/sdk-common. Avoid broad global dependency forcing until plugin classpath compatibility is established. Keep these as explicit build-tool supply-chain remediation items.
 - Fresh MobSF debug scan: 0 trackers and no network-security findings; code analysis 0 high / 2 warnings. SQLite raw-query heuristic remains a scoped source-review item. ModuleEntry mapping remains source-triaged. Opaque hash `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a` remains in DEX string tables and its owner/purpose is unresolved; do not call the APK secret-free. Production-signed release MobSF scan remains pending.
+
+
+## MobSF opaque hash indicator — resolved as R8 metadata (2026-12-26)
+
+The MobSF `secrets` indicator `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a` has been attributed from the installable debug APK produced by Android CI run [51976497435](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51976497435).
+
+- Parsed the DEX string tables, class definitions, annotation directories, and encoded annotation values across all eight DEX files.
+- The value is used exclusively as the `versionHash` element of the build-visible class annotation `com.android.tools.r8.annotations.SynthesizedClassV2`.
+- Counted 1,061 compiler-generated synthetic classes carrying this marker across the eight DEX files. No other class-annotation references to this value were found.
+- No matching application-source literal or runtime `const-string` reference was found in the inspected DEX code. The value is annotation metadata, not an app credential, API token, password, or embedded secret.
+- R8's own implementation documents this marker as a synthetic-class marker. Its version hash is derived from R8's synthetic naming/version scheme and is used to reject incompatible markers; see [R8 SyntheticMarker.java](https://r8.googlesource.com/r8.git/%2B/5f7b8d6470ba71ed5f2409076d7ed3669d8f232f/src/main/java/com/android/tools/r8/synthesis/SyntheticMarker.java) and [the R8 change introducing versioned synthetic markers](https://r8.googlesource.com/r8.git/%2B/0b159b15433baa592d135f1d396fa2878a90c7a8%5E%21/).
+
+Disposition: **false positive for this specific MobSF hash indicator**, supported by DEX-level ownership and upstream R8 implementation. Do not suppress broader secret scanning. The separate MobSF source-review observations remain scoped as previously documented, and a production-signed release scan plus signing-certificate verification are still pending.
