@@ -184,3 +184,20 @@ Critical persistence code is now represented: `LocalTripStore` has 1,073/1,081 l
 - The debug certificate/`debuggable=true` observations are expected for this debug artifact; minSdk 24 is the intentional Android 7.0 support floor. A production-signed release scan remains mandatory.
 
 PR #19 remains open, draft and unmerged. No production signing, RuStore upload or publication has occurred or been authorised.
+
+
+## PR #19 latest documentation-head revalidation and MobSF source mapping — 2026-12-26
+
+Latest PR head: `5b215fcfc9b01a5ba2ceb9183df5c50b334f61f6`.
+
+- Android CI [51961619215](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619215): **PASS**. Debug and release Kotlin compilation, Detekt/SARIF upload, debug and release unit/Robolectric tests, Android Lint, JaCoCo, debug APK assembly, runtime SBOM, Grype/OSV scans, build/plugin graph scans, MobSF, offline-boundary and metadata verification all completed successfully.
+- Independent physical-acceptance debug APK lane in the same run: **PASS**; this is still a debug-signed artifact.
+- CodeQL [51961619332](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619332): **PASS**.
+- Gitleaks, Dependency Review and Gradle dependency submission on this head: **PASS** (runs 51961619331, 51961619263 and 51961609369 respectively).
+- Fresh quality artifact confirms JaCoCo: lines 9,626/11,560 (83.27%); branches 2,167/3,768 (57.51%); instructions 72,818/93,136 (78.18%); methods 1,118/1,528 (73.17%); classes 99/105 (94.29%).
+- Fresh build/plugin graph: 408 components; Grype 20 results / 19 rule IDs; OSV 20 results / 19 rule IDs. Runtime SBOM: 28 components; Grype 0 and OSV 0.
+- MobSF's decompiled `ModuleEntry.java:100` hardcoded-information warning is now source-mapped using the JaCoCo class/source report to the Kotlin private data class `ModuleEntry` in `TripDetailScreen.kt:615–621`. Its fields are UI metadata (`key`, `title`, `subtitle`, `badge`, `icon`, `onClick`), not credentials or secrets. This specific heuristic is dispositioned as a source-mapped false positive; no code change is warranted. PR comment: https://github.com/ErTapanJatakia/VolgaTrail/pull/19#issuecomment-8095788388.
+- The separate opaque MobSF `secrets` hash remains unresolved: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. Do not describe the scan as secret-free. The generic SQLite raw-query heuristic has been source-reviewed for the identified query families; retain normal review on future SQL changes.
+- Production-signed release MobSF scan and certificate verification remain outstanding. The debug artifact's debug certificate / debuggable findings are expected for a debug build; minSdk 24 is the intentional support floor.
+
+PR #19 remains draft, open and unmerged. No production signing, RuStore upload or publication has occurred or been authorised.
