@@ -337,12 +337,41 @@ jobs:
           output-file: app/build/reports/grype/volgatrail-gradle-build-grype.sarif
           cache-db: true
 
-      - name: Upload Gradle build dependency Grype findings
+      - name: Summarize Gradle build dependency Grype findings
         if: always() && hashFiles('app/build/reports/grype/volgatrail-gradle-build-grype.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: app/build/reports/grype/volgatrail-gradle-build-grype.sarif
-          category: grype-gradle-build
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from collections import Counter
+          from pathlib import Path
+
+          path = Path("app/build/reports/grype/volgatrail-gradle-build-grype.sarif")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          results = [
+              result
+              for run in data.get("runs", [])
+              for result in run.get("results", [])
+          ]
+          levels = Counter(result.get("level", "unspecified") for result in results)
+          advisories = {result.get("ruleId", "unknown") for result in results}
+          summary = (
+              "## Gradle build/plugin dependency vulnerability scan\n\n"
+              f"- Grype matches: **{len(results)}**\n"
+              f"- Distinct advisory identifiers: **{len(advisories)}**\n"
+              f"- Severity mapping: **{levels.get('error', 0)} high**, "
+              f"**{levels.get('warning', 0)} medium**, "
+              f"**{levels.get('note', 0)} low/info** (as encoded in SARIF).\n"
+              "- Scope: resolved Gradle build/plugin dependency graph, not the app runtime SBOM.\n"
+              "- The SARIF is retained in the quality-report artifact. It is not uploaded to Code Scanning "
+              "because Grype emits empty source artifact locations for graph-level findings; no source "
+              "locations are fabricated.\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+              stream.write(summary)
+          PY
 
       - name: Scan Gradle build dependency graph with OSV Scanner
         shell: bash
