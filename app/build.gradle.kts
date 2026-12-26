@@ -8,6 +8,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("dev.detekt")
+    // Registers JacocoTaskExtension on JVM Test tasks for Robolectric agent options.
+    id("jacoco")
 }
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
