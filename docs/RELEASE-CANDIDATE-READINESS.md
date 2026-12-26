@@ -238,3 +238,13 @@ PR #19 remains draft/open/unmerged. Main is unchanged. Core physical-device acce
 - Detekt candidate: `2.0.0-alpha.7` replaces `2.0.0-alpha.8` in commit `5d1d03661a408254256e6e9c6677b0b7a1da39c8`, aligning Detekt's Kotlin dependency family with the app's Kotlin Compose plugin 2.4.21. Detekt's official compatibility table pairs alpha.7 with Kotlin 2.4.21 / AGP 9.5.3 / Gradle 9.9.3; the repository retains Gradle 9.9.4 and must pass CI before this candidate is accepted. See https://detekt.dev/docs/introduction/compatibility/ .
 - MobSF opaque hash correction: the exact indicator `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a` was found as a literal in `classes.dex` and multiple secondary DEX files of the installable debug APK. It remains unresolved pending class/source attribution; it is not cleared as harmless and the scan is not secret-free.
 - The Detekt candidate's fresh CI and SBOM comparison are pending. No runtime code or dependency was changed, and no global force constraints were introduced.
+
+
+## Detekt alpha.7 exact-head validation — 2026-12-26
+
+- Exact PR head `b3407f8c77a0773e8c8c947a14a1afbe02fcf5c1` passed Android CI, CodeQL, Gitleaks and Dependency Review. Debug/release tests: 181/181 each; installable debug APK lane passed. No merge or release actions were taken.
+- Corrected coverage remains 83.27% lines, 57.51% branches, 78.18% instructions, 73.17% methods and 94.29% classes.
+- Runtime dependency scan: 28 components, zero Grype/OSV findings. Build/plugin scan: 403 components, 9 Grype and 9 OSV results (9 unique rules each), down from 20/20 results on the previous alpha.8 candidate. Build-time supply-chain risk is reduced, not eliminated.
+- Remaining findings are chiefly transitive dependencies of Jetifier, HttpMime/Commons Compress, bundletool and AGP 9.5.3 tool components. Do not force versions globally without testing plugin classpath compatibility. Keep a targeted remediation workstream open.
+- Fresh debug MobSF scan: zero trackers and no network-security findings. Opaque DEX hash remains unresolved at class/source level; SQLite heuristic remains under scoped source review. Production-signed release scan is pending.
+- Core physical-device acceptance remains DONE by user confirmation. TalkBack, Switch Access, magnification and keyboard traversal remain pending. PR #19 remains draft/open/unmerged; PR #12 remains open. No production signing, RuStore upload or publication is authorised.
