@@ -201,3 +201,21 @@ Latest PR head: `5b215fcfc9b01a5ba2ceb9183df5c50b334f61f6`.
 - Production-signed release MobSF scan and certificate verification remain outstanding. The debug artifact's debug certificate / debuggable findings are expected for a debug build; minSdk 24 is the intentional support floor.
 
 PR #19 remains draft, open and unmerged. No production signing, RuStore upload or publication has occurred or been authorised.
+
+
+## PR #19 exact-head revalidation — 2026-12-26 (head ff172cb)
+
+The current PR head is `ff172cb08105d6fb383b035df32dc69c1416a41a`. Fresh checks on this exact revision:
+
+- Android CI [51963780198](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780198): **PASS**. Both Android CI jobs completed successfully, including the full verification job and independent installable debug APK lane.
+- Debug tests: **181/181**, zero failures/errors/skips. Release tests: **181/181**, zero failures/errors/skips (verified from the run's JUnit XML artifacts).
+- CodeQL [51963780169](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780169): **PASS**.
+- Gitleaks [51963780154](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780154): **PASS**.
+- Dependency Review [51963780231](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780231): **PASS**.
+- Automatic Gradle dependency submission [51963773298](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963773298): **PASS**.
+- Fresh JaCoCo report is unchanged: lines 9,626/11,560 (83.27%); branches 2,167/3,768 (57.51%); instructions 72,818/93,136 (78.18%); methods 1,118/1,528 (73.17%); classes 99/105 (94.29%).
+- Fresh SBOM scan results: runtime SBOM 28 components, Grype 0 and OSV 0; Gradle build/plugin graph 408 components, Grype 20 results / 19 rule IDs and OSV 20 results / 19 rule IDs. Build/plugin remediation remains open.
+- Fresh MobSF debug APK: 0 trackers and no network-security findings; code analysis 0 high / 2 warnings. The SQLite raw-query heuristic has been source-reviewed for the reported query families. The decompiled `ModuleEntry.java:100` heuristic maps to the Kotlin private UI metadata data class in `TripDetailScreen.kt:615–621`; it contains no credentials or secret fields and is dispositioned as a source-mapped false positive. The separate opaque `secrets` indicator remains unresolved: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. It was not present as a literal in the extracted DEX files or MobSF's extracted string inventory in this artifact; its origin is still not established, so the scan must not be called secret-free.
+- Debug certificate / debuggable observations are expected for the debug artifact; minSdk 24 is the intentional support floor. A production-signed release scan and signing-certificate verification remain outstanding.
+
+PR #19 remains draft/open/unmerged. No signing, RuStore upload or publication is authorised.
