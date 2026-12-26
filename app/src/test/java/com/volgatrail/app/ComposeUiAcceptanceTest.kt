@@ -21,7 +21,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
@@ -91,12 +90,19 @@ class ComposeUiAcceptanceTest {
         val contentBounds = composeRule.onNodeWithTag("scaffold_safe_content")
             .fetchSemanticsNode()
             .boundsInRoot
-        val navigationInsetPx = ViewCompat.getRootWindowInsets(
+        val rootInsets = ViewCompat.getRootWindowInsets(
             composeRule.activity.window.decorView
-        )?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        val navigationInsetDp = navigationInsetPx /
-            composeRule.activity.resources.displayMetrics.density
+        )
+        val density = composeRule.activity.resources.displayMetrics.density
+        val statusInsetDp = (rootInsets
+            ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0) / density
+        val navigationInsetDp = (rootInsets
+            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0) / density
 
+        assertTrue(
+            "Scaffold content must start below the status bar",
+            contentBounds.top >= rootBounds.top + statusInsetDp - 1f
+        )
         assertTrue(
             "Scaffold content must remain above the system navigation/gesture area",
             contentBounds.bottom <= rootBounds.bottom - navigationInsetDp + 1f
