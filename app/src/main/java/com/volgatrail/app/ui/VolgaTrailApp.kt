@@ -291,6 +291,26 @@ fun VolgaTrailApp(
                                     }
                                 )
                             },
+                            onExportCalendar = { content ->
+                                val calendarIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/calendar"
+                                    putExtra(
+                                        Intent.EXTRA_SUBJECT,
+                                        tr(
+                                            state.english,
+                                            "Календарь поездки: " + state.selectedTrip?.name.orEmpty(),
+                                            "Trip calendar: " + state.selectedTrip?.name.orEmpty()
+                                        )
+                                    )
+                                    putExtra(Intent.EXTRA_TEXT, content)
+                                }
+                                appContext.startActivity(
+                                    Intent.createChooser(
+                                        calendarIntent,
+                                        tr(state.english, "Экспорт календаря", "Export calendar")
+                                    )
+                                )
+                            },
                             onBack = viewModel::navigateBack
                         )
                         AppDestination.PACKING -> PackingScreen(
