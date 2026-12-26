@@ -38,6 +38,8 @@ android {
             enableUnitTestCoverage = true
         }
         release {
+            // Keep the release unit-test variant available under AGP 9.x.
+            enableUnitTestCoverage = true
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
