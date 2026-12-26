@@ -1,5 +1,5 @@
-// Resolve AGP on the root buildscript classpath so its transitive build-tool
-// dependencies can be security-pinned before the plugin is applied by subprojects.
+// Resolve AGP and the Compose Compiler Gradle plugin on the root buildscript
+// classpath so their transitive dependencies can be pinned before app plugins apply.
 buildscript {
     repositories {
         google()
@@ -30,12 +30,14 @@ buildscript {
 
     dependencies {
         classpath("com.android.tools.build:gradle:9.5.3")
+        // Use the published plugin marker as a buildscript dependency. Applying
+        // it from the app module's plugins block then avoids a second marker lookup.
+        classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:2.4.21")
     }
 }
 
 plugins {
     // Keep the Kotlin compiler within the current CodeQL Java/Kotlin extractor's
     // supported range while retaining AGP 9.5 built-in Kotlin integration.
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
     id("dev.detekt") version "2.0.0-alpha.7" apply false
 }
