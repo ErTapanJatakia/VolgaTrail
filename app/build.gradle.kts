@@ -1,10 +1,11 @@
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.extensions.FailOnSeverity
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("io.gitlab.arturbosch.detekt")
+    id("dev.detekt")
 }
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -72,21 +73,22 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-
 detekt {
-    buildUponDefaultConfig = true
-    allRules = false
-    ignoreFailures = true
-    parallel = true
+    buildUponDefaultConfig.set(true)
+    allRules.set(false)
+    parallel.set(true)
+    failOnSeverity.set(FailOnSeverity.Never)
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
-    reports {
-        html.required.set(true)
-        xml.required.set(true)
-        sarif.required.set(true)
-        txt.required.set(false)
-    }
 }
 
+tasks.withType<Detekt>().configureEach {
+    reports {
+        html.required.set(true)
+        checkstyle.required.set(true)
+        sarif.required.set(true)
+        markdown.required.set(false)
+    }
+}
 
 // Resolve the complete debug runtime classpath into a workspace directory so
 // Syft/Grype/OSV can inventory Maven artifacts rather than guessing from DEX.
