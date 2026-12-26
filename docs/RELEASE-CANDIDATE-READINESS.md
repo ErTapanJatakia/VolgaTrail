@@ -110,3 +110,166 @@ The separate 429-component Gradle build/plugin graph produced 94 Grype matches a
 - MobSF is still debug-only: 0 trackers, no detected secrets/network-security findings; debug certificate/debuggable and minSdk24 observations need a production-release scan. Source reconciliation of the decompiled `ModuleEntry.java` hardcoded-information warning remains open.
 - The previously reported 64 repository-wide Dependabot alerts remain unreconciled; build graph scanner results do not prove those alerts are resolved.
 - PR #18 remains open and unmerged. Production signing, signed-release MobSF/certificate verification, RuStore upload and publication remain blocked pending their respective gates and explicit authorization.
+
+
+## AGP 9.5.3 migration candidate — PR #19 validation (2026-12-26)
+
+Candidate head at validation: `cf171c5e5c74ae84b66784fef4ff8e16c49e3af1`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Android CI | `PASS` | [Run 51882917978](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882917978) |
+| Debug unit/Robolectric tests | `PASS` | 181/181, 17 suites, 0 failures/errors/skips |
+| Release unit/Robolectric tests | `PASS` | 181/181, 17 suites, 0 failures/errors/skips |
+| CodeQL | `PASS` | [Run 51882918019](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918019) |
+| Gitleaks | `PASS` | [Run 51882918100](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918100) |
+| Dependency Review | `PASS` | [Run 51882918141](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918141) |
+| Gradle dependency submission | `PASS` | [Run 51882910961](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882910961) |
+| Independent installable debug APK | `PASS` | Uploaded as run artifact; debug-signed only |
+| Offline boundary / APK metadata | `PASS` | `com.volgatrail.app`, `1.0.0`, code 1, `allowBackup=false`, no app permissions beyond AndroidX dynamic receiver permission |
+| Android Lint | `PASS WITH WARNINGS` | 0 errors / 38 warnings |
+| JaCoCo | `BASELINE — LOW` | 430 / 11,560 executable lines = 3.72% |
+| Runtime dependency SBOM | `PASS — NO FINDINGS` | 28 components; Grype 0 and OSV 0 |
+| Gradle build/plugin dependency graph | `REMEDIATION REQUIRED` | 408 components; Grype 20 matches / 19 advisory IDs; OSV 20 results / 19 advisory IDs |
+| MobSF | `DEBUG-ONLY / TRIAGE OPEN` | 0 trackers; manifest 2 high / 3 warnings; code 0 high / 2 warnings; one opaque secret-hash indicator remains unidentified |
+
+### AGP 9 release test task root cause and correction
+
+AGP 9 defaults to creating unit-test components only for the tested build type. Setting `enableUnitTestCoverage = true` on the release build type alone did not register the release unit-test task. The candidate now sets `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties`, preserving both debug and release test variants. The latest CI run executed both variants successfully (181/181 each). The release test step remains a required CI gate.
+
+### Build/plugin vulnerability comparison
+
+The candidate build graph has 408 components versus 429 in the prior PR #18 baseline. Grype results reduced from 94 matches / 55 distinct advisory IDs to 20 / 19; OSV results reduced from 96 / 55 to 20 / 19. Runtime SBOM remains clean in both scans (28 components, zero findings). The candidate still contains vulnerable build-time packages, including JDOM2 2.0.6, HttpClient 4.5.6, Commons Lang 3.16.0, LZ4 Java 1.7.1, OpenTelemetry API 1.41.0, Bouncy Castle 1.80.2, Guava 33.3.1/33.4.0, and jose4j 0.9.5. These findings must be addressed or formally dispositioned with toolchain-compatible upgrades and a fresh scan. Do not describe the build graph as clean or these components as app runtime dependencies.
+
+### MobSF source review status
+
+The candidate debug APK scan reported no network-security findings and zero trackers. The debug certificate and `debuggable=true` observations are expected for the debug APK; minSdk 24 is the deliberate Android 7.0 support floor. The generic SQLite raw-query warning remains subject to static-query/bind-argument review. A hardcoded-information warning maps to decompiled `ModuleEntry.java`, and the report contains one opaque secret-hash indicator; neither has been conclusively reconciled to a source value. Keep both open and repeat the assessment against the production-signed release APK.
+
+PR #19 remains open and unmerged. Main remains unchanged at `a771e2c89ba7d8c0889a003b484ddce29fc0816c`. No production signing, RuStore upload, or publication has been performed or authorised.
+
+
+## PR #19 JaCoCo/Robolectric correction and latest validation — 2026-12-26
+
+Latest validated source head: `504e2fc9e7cad95dad4a43b593ebe9fc32a1c58a`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Android CI | **PASS** | [Run 51893812586](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812586) |
+| Debug tests | **PASS** | 181/181; 17 suites; 0 failures/errors/skips |
+| Release tests | **PASS** | 181/181; 17 suites; 0 failures/errors/skips |
+| CodeQL | **PASS** | [Run 51893812558](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812558) |
+| Gitleaks | **PASS** | [Run 51893812494](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812494) |
+| Dependency Review | **PASS** | [Run 51893812518](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812518) |
+| Gradle dependency submission | **PASS** | [Run 51893804841](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893804841) |
+| Independent debug APK | **PASS** | Uploaded; debug-signed, not production-signed |
+| Offline boundary / metadata | **PASS** | `com.volgatrail.app`, `1.0.0`, code 1, `allowBackup=false`, no INTERNET/network permission |
+| JaCoCo lines | **83.27%** | 9,626 / 11,560 |
+| JaCoCo branches | **57.51%** | 2,167 / 3,768 |
+| JaCoCo instructions | **78.18%** | 72,818 / 93,136 |
+| JaCoCo methods | **73.17%** | 1,118 / 1,528 |
+| JaCoCo classes | **94.29%** | 99 / 105 |
+| Runtime SBOM | **0 scanner results** | 28 components; Grype 0, OSV 0 |
+| Gradle build/plugin graph | **REMEDIATION OPEN** | 408 components; Grype 20 / 19 rule IDs; OSV 20 / 19 rule IDs |
+
+### JaCoCo root cause and coverage interpretation
+
+The first attempt configured `JacocoTaskExtension` without applying Gradle's `jacoco` plugin, so the extension was absent when Gradle configured the test tasks. PR #19 now applies `id("jacoco")` in the app module and retains Robolectric no-location instrumentation with `jdk.internal.*` excluded. The corrected report includes previously missing sandbox-defined classes: `LocalTripStore` 1,073/1,081 lines (99.26%), `VolgaTrailDatabaseHelper` 159/159 (100%), and `VolgaTrailViewModel` 522/741 (70.45%). The old 3.72% figure is superseded and should not be used as the current candidate baseline. This remains JVM/Robolectric coverage, not physical-device coverage; branch coverage is 57.51% and should guide risk-based test additions.
+
+### Security and release caveats
+
+- Runtime SBOM is 28 components with zero Grype/OSV results. The broader 408-component Gradle build/plugin graph still has 20 Grype results / 19 rule IDs and 20 OSV results / 19 rule IDs; remediation remains open.
+- MobSF debug APK: 0 trackers and no network-security findings. Code analysis reports 0 high / 2 warnings; SQLite raw-query review and the `ModuleEntry.java:100` mapping remain open.
+- MobSF also reports one opaque hash-like `secrets` indicator: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. It is not yet reconciled. Do not describe the debug scan as secret-free.
+- Debug certificate and debuggable findings are expected for the debug artifact; minSdk24 is intentional. A production-signed release APK scan and signing-certificate verification remain outstanding.
+- Core physical-device acceptance remains DONE by user confirmation. Specialised TalkBack, Switch Access, magnification and keyboard traversal remain pending.
+- PR #19 remains draft/open/unmerged. No production signing, RuStore upload or publication has occurred or been authorised.
+
+
+## PR #19 latest head revalidation — 2026-12-26
+
+Latest PR head: `5b215fcfc9b01a5ba2ceb9183df5c50b334f61f6`.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Android CI | **PASS** | [Run 51961619215](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619215) |
+| Debug and release unit/Robolectric tests | **PASS** | Both variants completed successfully; prior validated code head reports 181/181 each |
+| Independent installable debug APK | **PASS** | Same CI run; debug-signed only |
+| CodeQL | **PASS** | [Run 51961619332](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619332) |
+| Gitleaks | **PASS** | [Run 51961619331](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619331) |
+| Dependency Review | **PASS** | [Run 51961619263](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619263) |
+| Gradle dependency submission | **PASS** | [Run 51961609369](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961609369) |
+| JaCoCo line / branch coverage | **83.27% / 57.51%** | 9,626/11,560 lines; 2,167/3,768 branches |
+| Runtime dependency SBOM | **0 scanner results** | 28 components; Grype 0, OSV 0 |
+| Gradle build/plugin graph | **REMEDIATION OPEN** | 408 components; Grype 20 / 19 rule IDs; OSV 20 / 19 rule IDs |
+| MobSF debug scan | **TRIAGE PARTIALLY CLOSED** | 0 trackers; no network-security findings; ModuleEntry source mapping resolved; opaque hash remains unresolved |
+
+### MobSF finding disposition
+
+The hardcoded-information warning at decompiled `ModuleEntry.java:100` maps through the fresh JaCoCo source report to the private Kotlin UI data class in `TripDetailScreen.kt:615–621`. Its fields contain only UI module metadata (key/title/subtitle/badge/icon/click callback), not sensitive values. This finding is now dispositioned as a source-mapped false positive. The generic SQLite raw-query warning has also been source-reviewed for the reported query families; values use bound arguments and dynamic identifiers come from fixed allowlists/maps.
+
+One separate opaque MobSF hash-like `secrets` indicator remains unresolved: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. Do not mark MobSF secret-free until it is reconciled. A production-signed release APK scan and signing-certificate verification are still required.
+
+PR #19 remains draft/open/unmerged. Main remains unchanged. Core physical-device acceptance is DONE by user confirmation; specialised TalkBack, Switch Access, magnification and keyboard traversal remain pending. No production signing, RuStore upload or publication has occurred or been authorised.
+
+
+## Exact-head CI and security status — 2026-12-26 (ff172cb)
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Android CI full verification | **PASS** | [Run 51963780198](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780198) |
+| Debug / release tests | **PASS** | 181/181 each; zero failures, errors or skips in JUnit artifacts |
+| Independent installable debug APK | **PASS** | [Run 51963780198](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780198); debug-signed artifact only |
+| CodeQL | **PASS** | [Run 51963780169](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780169) |
+| Gitleaks | **PASS** | [Run 51963780154](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780154) |
+| Dependency Review | **PASS** | [Run 51963780231](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963780231) |
+| Gradle dependency submission | **PASS** | [Run 51963773298](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51963773298) |
+| JaCoCo lines / branches | **83.27% / 57.51%** | 9,626/11,560 lines; 2,167/3,768 branches |
+| Runtime dependency scan | **0 findings** | 28 components; Grype 0, OSV 0 |
+| Gradle build/plugin dependency scan | **REMEDIATION OPEN** | 408 components; Grype 20 / 19 rule IDs; OSV 20 / 19 rule IDs |
+| MobSF debug scan | **PARTIALLY TRIAGED** | 0 trackers; no network-security findings; SQLite and ModuleEntry reviewed; opaque hash unresolved |
+
+MobSF's `ModuleEntry.java:100` warning maps to `TripDetailScreen.kt:615–621`, a private UI metadata data class containing key/title/subtitle/badge/icon/callback fields. It is dispositioned as a source-mapped false positive. The generic SQLite warning has been source-reviewed for the reported query families. One separate opaque MobSF hash-like indicator remains unresolved: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`; raw inspection of the installable APK from CI run 51969451281 found it as a literal DEX string in classes.dex and multiple secondary DEX files; its owning class/source and purpose remain unresolved. Do not mark the scan secret-free. Production-signed release scanning and signing-certificate verification remain pending.
+
+PR #19 remains draft/open/unmerged. Main is unchanged. Core physical-device acceptance remains DONE by user confirmation; specialised accessibility assessments remain pending. No production signing, RuStore upload or publication has occurred or been authorised.
+
+
+## Toolchain experiment and corrected MobSF finding — 2026-12-26
+
+- Detekt candidate: `2.0.0-alpha.7` replaces `2.0.0-alpha.8` in commit `5d1d03661a408254256e6e9c6677b0b7a1da39c8`, aligning Detekt's Kotlin dependency family with the app's Kotlin Compose plugin 2.4.21. Detekt's official compatibility table pairs alpha.7 with Kotlin 2.4.21 / AGP 9.5.3 / Gradle 9.9.3; the repository retains Gradle 9.9.4 and must pass CI before this candidate is accepted. See https://detekt.dev/docs/introduction/compatibility/ .
+- MobSF opaque hash correction: the exact indicator `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a` was found as a literal in `classes.dex` and multiple secondary DEX files of the installable debug APK. It remains unresolved pending class/source attribution; it is not cleared as harmless and the scan is not secret-free.
+- The Detekt candidate's fresh CI and SBOM comparison are pending. No runtime code or dependency was changed, and no global force constraints were introduced.
+
+
+## Detekt alpha.7 exact-head validation — 2026-12-26
+
+- Exact PR head `b3407f8c77a0773e8c8c947a14a1afbe02fcf5c1` passed Android CI, CodeQL, Gitleaks and Dependency Review. Debug/release tests: 181/181 each; installable debug APK lane passed. No merge or release actions were taken.
+- Corrected coverage remains 83.27% lines, 57.51% branches, 78.18% instructions, 73.17% methods and 94.29% classes.
+- Runtime dependency scan: 28 components, zero Grype/OSV findings. Build/plugin scan: 403 components, 9 Grype and 9 OSV results (9 unique rules each), down from 20/20 results on the previous alpha.8 candidate. Build-time supply-chain risk is reduced, not eliminated.
+- Remaining findings are chiefly transitive dependencies of Jetifier, HttpMime/Commons Compress, bundletool and AGP 9.5.3 tool components. Do not force versions globally without testing plugin classpath compatibility. Keep a targeted remediation workstream open.
+- Fresh debug MobSF scan: zero trackers and no network-security findings. Opaque DEX hash remains unresolved at class/source level; SQLite heuristic remains under scoped source review. Production-signed release scan is pending.
+- Core physical-device acceptance remains DONE by user confirmation. TalkBack, Switch Access, magnification and keyboard traversal remain pending. PR #19 remains draft/open/unmerged; PR #12 remains open. No production signing, RuStore upload or publication is authorised.
+
+
+## MobSF opaque hash disposition — R8 synthetic marker (2026-12-26)
+
+The opaque hash-like MobSF indicator `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a` is resolved for the debug APK produced by Android CI run [51976497435](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51976497435). DEX annotation parsing attributes it exclusively to the `versionHash` field of R8's build-visible `com.android.tools.r8.annotations.SynthesizedClassV2` marker. Across eight DEX files, 1,061 generated synthetic classes carry the marker; no other class-annotation references to the value were found. The inspected DEX code has no runtime string-constant use of the value.
+
+R8's upstream source confirms that the marker identifies compiler-generated synthetic classes and that its version hash is checked against the compiler's synthetic naming version. This is compiler metadata, not an application secret. References: [R8 SyntheticMarker.java](https://r8.googlesource.com/r8.git/%2B/5f7b8d6470ba71ed5f2409076d7ed3669d8f232f/src/main/java/com/android/tools/r8/synthesis/SyntheticMarker.java) and [R8 versioned-marker change](https://r8.googlesource.com/r8.git/%2B/0b159b15433baa592d135f1d396fa2878a90c7a8%5E%21/).
+
+This disposition applies only to this exact MobSF indicator. It does not clear other scan observations. Production-signed release MobSF analysis and signing-certificate verification remain release gates.
+
+
+## Build-tool supply-chain disposition — 2026-12-26
+
+The latest validated alpha.7 build/plugin graph contains 403 components and 9 Grype / 9 OSV results (9 rule IDs per scanner). The app runtime SBOM contains 28 components and has zero Grype / OSV results. Remaining findings are transitive dependencies of Jetifier Processor, HttpMime/Commons Compress, bundletool, and AGP 9.5.3 build components.
+
+No global dependency forcing or scanner suppression has been introduced. The affected libraries are owned by build plugins; forcing versions without compatibility evidence risks breaking Gradle/AGP internals, resource processing, bundle tooling, or signing. The official AGP 9.5 release notes list 9.5.3 and state that no public issues were marked fixed in that patch: https://developer.android.com/build/releases/agp-9-5-0-release-notes .
+
+Status: **deferred build-tool supply-chain risk; not a runtime dependency finding and not remediated**. Reopen when a stable upstream toolchain/component patch is available, or when a narrow substitution can pass full debug/release tests, dependency scans, and signing/resource-task validation. This remains a pre-publication review item.
+
+
+## Signed-release workflow toolchain alignment — 2026-12-26
+
+A review found that the signed-release workflow had pinned Gradle 8.9 through `setup-gradle` and called the system `gradle` executable, bypassing the repository's checksum-pinned wrapper. This was incompatible with both candidate toolchains: AGP 8.13.x requires Gradle 8.13 or newer, while AGP 9.5.3 requires Gradle 9.6 or newer. The workflow now uses `./gradlew` for debug/release unit tests and release APK assembly, and no longer overrides the wrapper version.
+
+The Android CI verification job now statically checks that the signed-release workflow continues to use the repository wrapper. This is a workflow correction only. The signed-release workflow was not dispatched, no production keystore was accessed, and no APK was signed or published.

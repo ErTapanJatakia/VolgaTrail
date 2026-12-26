@@ -1,7 +1,3 @@
-build:
-  maxIssues: 0
-  excludeCorrectable: false
-
-# Start with Detekt's default Kotlin rules. Findings are collected in SARIF
-# during the initial baseline period; enforcement is intentionally deferred
-# until existing findings have been reviewed and triaged.
+# Detekt 2.x configuration.
+# Keep the default Kotlin rules enabled while findings are collected in SARIF.
+# Enforcement remains report-only until existing findings are reviewed.
