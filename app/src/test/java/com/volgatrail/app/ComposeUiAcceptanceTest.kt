@@ -3,6 +3,8 @@ package com.volgatrail.app
 import android.content.Context
 import android.content.ClipboardManager
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -259,6 +262,17 @@ class ComposeUiAcceptanceTest {
         val dialIntent = Shadows.shadowOf(composeRule.activity).nextStartedActivity
         assertEquals("Emergency contact action should open the dialer, not place a call", Intent.ACTION_DIAL, dialIntent.action)
         assertEquals("+78461234567", dialIntent.data?.schemeSpecificPart)
+        val requestedPermissions = RuntimeEnvironment.getApplication().packageManager
+            .getPackageInfo(
+                RuntimeEnvironment.getApplication().packageName,
+                PackageManager.GET_PERMISSIONS
+            )
+            .requestedPermissions
+            .orEmpty()
+        assertFalse(
+            "Dialer handoff must not request direct-call permission",
+            requestedPermissions.contains(Manifest.permission.CALL_PHONE)
+        )
         composeRule.onNodeWithTag("top_bar_back_button").performClick()
 
         // Budget CRUD + navigation to filtered Expenses screen
