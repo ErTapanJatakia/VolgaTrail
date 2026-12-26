@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, automation/quality-baseline-mainline-port]
   push:
-    branches: [main, feature/offline-trip-sharing]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
