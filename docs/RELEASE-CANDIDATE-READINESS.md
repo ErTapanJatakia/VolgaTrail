@@ -248,3 +248,12 @@ PR #19 remains draft/open/unmerged. Main is unchanged. Core physical-device acce
 - Remaining findings are chiefly transitive dependencies of Jetifier, HttpMime/Commons Compress, bundletool and AGP 9.5.3 tool components. Do not force versions globally without testing plugin classpath compatibility. Keep a targeted remediation workstream open.
 - Fresh debug MobSF scan: zero trackers and no network-security findings. Opaque DEX hash remains unresolved at class/source level; SQLite heuristic remains under scoped source review. Production-signed release scan is pending.
 - Core physical-device acceptance remains DONE by user confirmation. TalkBack, Switch Access, magnification and keyboard traversal remain pending. PR #19 remains draft/open/unmerged; PR #12 remains open. No production signing, RuStore upload or publication is authorised.
+
+
+## MobSF opaque hash disposition — R8 synthetic marker (2026-12-26)
+
+The opaque hash-like MobSF indicator `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a` is resolved for the debug APK produced by Android CI run [51976497435](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51976497435). DEX annotation parsing attributes it exclusively to the `versionHash` field of R8's build-visible `com.android.tools.r8.annotations.SynthesizedClassV2` marker. Across eight DEX files, 1,061 generated synthetic classes carry the marker; no other class-annotation references to the value were found. The inspected DEX code has no runtime string-constant use of the value.
+
+R8's upstream source confirms that the marker identifies compiler-generated synthetic classes and that its version hash is checked against the compiler's synthetic naming version. This is compiler metadata, not an application secret. References: [R8 SyntheticMarker.java](https://r8.googlesource.com/r8.git/%2B/5f7b8d6470ba71ed5f2409076d7ed3669d8f232f/src/main/java/com/android/tools/r8/synthesis/SyntheticMarker.java) and [R8 versioned-marker change](https://r8.googlesource.com/r8.git/%2B/0b159b15433baa592d135f1d396fa2878a90c7a8%5E%21/).
+
+This disposition applies only to this exact MobSF indicator. It does not clear other scan observations. Production-signed release MobSF analysis and signing-certificate verification remain release gates.
