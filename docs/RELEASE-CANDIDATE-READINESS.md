@@ -257,3 +257,12 @@ The opaque hash-like MobSF indicator `64bbee9deb17f2433a2f464e7880a82f306bf117c3
 R8's upstream source confirms that the marker identifies compiler-generated synthetic classes and that its version hash is checked against the compiler's synthetic naming version. This is compiler metadata, not an application secret. References: [R8 SyntheticMarker.java](https://r8.googlesource.com/r8.git/%2B/5f7b8d6470ba71ed5f2409076d7ed3669d8f232f/src/main/java/com/android/tools/r8/synthesis/SyntheticMarker.java) and [R8 versioned-marker change](https://r8.googlesource.com/r8.git/%2B/0b159b15433baa592d135f1d396fa2878a90c7a8%5E%21/).
 
 This disposition applies only to this exact MobSF indicator. It does not clear other scan observations. Production-signed release MobSF analysis and signing-certificate verification remain release gates.
+
+
+## Build-tool supply-chain disposition — 2026-12-26
+
+The latest validated alpha.7 build/plugin graph contains 403 components and 9 Grype / 9 OSV results (9 rule IDs per scanner). The app runtime SBOM contains 28 components and has zero Grype / OSV results. Remaining findings are transitive dependencies of Jetifier Processor, HttpMime/Commons Compress, bundletool, and AGP 9.5.3 build components.
+
+No global dependency forcing or scanner suppression has been introduced. The affected libraries are owned by build plugins; forcing versions without compatibility evidence risks breaking Gradle/AGP internals, resource processing, bundle tooling, or signing. The official AGP 9.5 release notes list 9.5.3 and state that no public issues were marked fixed in that patch: https://developer.android.com/build/releases/agp-9-5-0-release-notes .
+
+Status: **deferred build-tool supply-chain risk; not a runtime dependency finding and not remediated**. Reopen when a stable upstream toolchain/component patch is available, or when a narrow substitution can pass full debug/release tests, dependency scans, and signing/resource-task validation. This remains a pre-publication review item.
