@@ -146,3 +146,40 @@ The candidate build graph has 408 components versus 429 in the prior PR #18 base
 The candidate debug APK scan reported no network-security findings and zero trackers. The debug certificate and `debuggable=true` observations are expected for the debug APK; minSdk 24 is the deliberate Android 7.0 support floor. The generic SQLite raw-query warning remains subject to static-query/bind-argument review. A hardcoded-information warning maps to decompiled `ModuleEntry.java`, and the report contains one opaque secret-hash indicator; neither has been conclusively reconciled to a source value. Keep both open and repeat the assessment against the production-signed release APK.
 
 PR #19 remains open and unmerged. Main remains unchanged at `a771e2c89ba7d8c0889a003b484ddce29fc0816c`. No production signing, RuStore upload, or publication has been performed or authorised.
+
+
+## PR #19 JaCoCo/Robolectric correction and latest validation — 2026-12-26
+
+Latest validated source head: `504e2fc9e7cad95dad4a43b593ebe9fc32a1c58a`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Android CI | **PASS** | [Run 51893812586](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812586) |
+| Debug tests | **PASS** | 181/181; 17 suites; 0 failures/errors/skips |
+| Release tests | **PASS** | 181/181; 17 suites; 0 failures/errors/skips |
+| CodeQL | **PASS** | [Run 51893812558](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812558) |
+| Gitleaks | **PASS** | [Run 51893812494](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812494) |
+| Dependency Review | **PASS** | [Run 51893812518](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812518) |
+| Gradle dependency submission | **PASS** | [Run 51893804841](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893804841) |
+| Independent debug APK | **PASS** | Uploaded; debug-signed, not production-signed |
+| Offline boundary / metadata | **PASS** | `com.volgatrail.app`, `1.0.0`, code 1, `allowBackup=false`, no INTERNET/network permission |
+| JaCoCo lines | **83.27%** | 9,626 / 11,560 |
+| JaCoCo branches | **57.51%** | 2,167 / 3,768 |
+| JaCoCo instructions | **78.18%** | 72,818 / 93,136 |
+| JaCoCo methods | **73.17%** | 1,118 / 1,528 |
+| JaCoCo classes | **94.29%** | 99 / 105 |
+| Runtime SBOM | **0 scanner results** | 28 components; Grype 0, OSV 0 |
+| Gradle build/plugin graph | **REMEDIATION OPEN** | 408 components; Grype 20 / 19 rule IDs; OSV 20 / 19 rule IDs |
+
+### JaCoCo root cause and coverage interpretation
+
+The first attempt configured `JacocoTaskExtension` without applying Gradle's `jacoco` plugin, so the extension was absent when Gradle configured the test tasks. PR #19 now applies `id("jacoco")` in the app module and retains Robolectric no-location instrumentation with `jdk.internal.*` excluded. The corrected report includes previously missing sandbox-defined classes: `LocalTripStore` 1,073/1,081 lines (99.26%), `VolgaTrailDatabaseHelper` 159/159 (100%), and `VolgaTrailViewModel` 522/741 (70.45%). The old 3.72% figure is superseded and should not be used as the current candidate baseline. This remains JVM/Robolectric coverage, not physical-device coverage; branch coverage is 57.51% and should guide risk-based test additions.
+
+### Security and release caveats
+
+- Runtime SBOM is 28 components with zero Grype/OSV results. The broader 408-component Gradle build/plugin graph still has 20 Grype results / 19 rule IDs and 20 OSV results / 19 rule IDs; remediation remains open.
+- MobSF debug APK: 0 trackers and no network-security findings. Code analysis reports 0 high / 2 warnings; SQLite raw-query review and the `ModuleEntry.java:100` mapping remain open.
+- MobSF also reports one opaque hash-like `secrets` indicator: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. It is not yet reconciled. Do not describe the debug scan as secret-free.
+- Debug certificate and debuggable findings are expected for the debug artifact; minSdk24 is intentional. A production-signed release APK scan and signing-certificate verification remain outstanding.
+- Core physical-device acceptance remains DONE by user confirmation. Specialised TalkBack, Switch Access, magnification and keyboard traversal remain pending.
+- PR #19 remains draft/open/unmerged. No production signing, RuStore upload or publication has occurred or been authorised.
