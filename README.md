@@ -21,6 +21,7 @@ VolgaTrail is being developed in this repository using the existing Roamora proj
 - Browse seven bundled bilingual destination guides with offline city and regional search
 - Maintain structured itineraries, transport segments, accommodation, travel documents, emergency contacts and trip budgets
 - Share or copy a bilingual, privacy-conscious itinerary summary through Android Sharesheet or clipboard
+- Open saved emergency contact numbers in Android's dialer for user-reviewed calling, without direct-call permission
 - Export only planned stops, scheduled events and transport timing; private notes, booking references, accommodation details, documents, emergency contacts, budgets and expenses are excluded
 - Export and restore local backups, including optional passphrase-protected encrypted backups
 - Use ten Russia-inspired themes, accessibility preferences and adaptive phone/tablet layouts
