@@ -73,6 +73,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Verify signed-release workflow uses repository Gradle wrapper
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_workflow=".github/workflows/android-release.yml"
+          if grep -Eq 'gradle-version:|^[[:space:]]*run:[[:space:]]*gradle([[:space:]]|$)' "$release_workflow"; then
+            echo "Signed-release workflow must not override or bypass the repository Gradle wrapper."
+            exit 1
+          fi
+          grep -Fq 'run: ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest' "$release_workflow"
+          grep -Fq 'run: ./gradlew --no-daemon :app:assembleRelease' "$release_workflow"
+
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
 
