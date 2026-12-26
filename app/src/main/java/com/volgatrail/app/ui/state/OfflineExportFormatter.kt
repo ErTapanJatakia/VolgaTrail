@@ -3,10 +3,14 @@ package com.volgatrail.app.ui.state
 import com.volgatrail.app.ItineraryEvent
 import com.volgatrail.app.PackingItem
 import com.volgatrail.app.Trip
+import com.volgatrail.app.isValidIsoDate
+import com.volgatrail.app.isValidTime
 import java.security.MessageDigest
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Produces an RFC 5545 calendar that can be imported into a device calendar.
@@ -19,17 +23,9 @@ fun formatTripCalendarIcs(
     trip: Trip,
     events: List<ItineraryEvent>,
     english: Boolean,
-    dtstampUtc: String = Instant.now().toString()
+    dtstampUtc: String? = null
 ): String {
-    val stamp = runCatching {
-        DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
-            .withZone(ZoneOffset.UTC)
-            .format(Instant.parse(dtstampUtc))
-    }.getOrElse {
-        DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
-            .withZone(ZoneOffset.UTC)
-            .format(Instant.now())
-    }
+    val stamp = formatUtcStamp(dtstampUtc)
 
     val safeEvents = events
         .filter { it.tripId == trip.id && isValidIsoDate(it.date) }
@@ -97,6 +93,24 @@ fun formatPackingListForSharing(
     )
 }
 
+private fun formatUtcStamp(value: String?): String {
+    val parsed = if (value == null) {
+        Date()
+    } else {
+        runCatching {
+            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssX", Locale.ROOT).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val position = ParsePosition(0)
+            parser.parse(value, position)?.takeIf { position.index == value.length } ?: Date()
+        }.getOrDefault(Date())
+    }
+    return SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.ROOT).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }.format(parsed)
+}
+
 private fun stableEventUid(tripId: Long, eventId: Long): String {
     val digest = MessageDigest.getInstance("SHA-256")
         .digest("VolgaTrail:$tripId:$eventId".toByteArray(Charsets.UTF_8))
@@ -106,7 +120,7 @@ private fun stableEventUid(tripId: Long, eventId: Long): String {
 
 private fun icsEscape(value: String): String =
     value.replace("\\", "\\\\")
-        .replace("\r\\n", "\\n")
+        .replace("\r\n", "\\n")
         .replace("\n", "\\n")
         .replace("\r", "\\n")
         .replace(",", "\\,")
