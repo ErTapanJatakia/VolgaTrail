@@ -297,3 +297,35 @@ A Compose acceptance assertion checks that the Scaffold content viewport ends ab
 
 
 The acceptance condition covers both ends of the display: the status-bar/cutout region is reserved by the top app bar, while the navigation-bar/gesture region is reserved by the Scaffold content insets. System-bar backgrounds may extend edge-to-edge, but interactive or informational app content must not be drawn beneath either system bar.
+
+
+## Exact-head validation update — PR #21 system-bar safe-area candidate (2026-12-26)
+
+Validated application source head: `5ba74338ee80aead3d51ff8dc944919a1140ef86`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Android CI | **PASS** | [Run 51997946208](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51997946208) |
+| Debug unit/Robolectric tests | **PASS** | 185/185 across 18 suites; 0 failures, 0 errors, 0 skipped |
+| Release unit/Robolectric tests | **PASS** | 185/185 across 18 suites; 0 failures, 0 errors, 0 skipped |
+| Debug/release Kotlin compilation | **PASS** | Both variants compiled successfully |
+| Detekt / Android Lint | **PASS** | Both completed; lint had no blocking error |
+| JaCoCo debug JVM/Robolectric line coverage | **83.32%** | This is JVM/Robolectric coverage, not physical-device coverage |
+| Runtime SBOM Grype scan | **PASS — 0 findings** | 0 vulnerability matches across 14 packages |
+| Build/plugin SBOM scans | **REMEDIATION OPEN** | OSV reported medium-or-higher advisories; workflow records findings and completes successfully. Do not interpret CI green as a clean build-tool dependency graph. |
+| MobSF debug APK assessment | **COMPLETED — debug only** | Signed-release MobSF assessment remains pending |
+| Offline boundary / APK metadata | **PASS** | Verification completed for the debug APK |
+| Independent installable debug APK | **PASS** | Artifact ID `17931441450`; workflow run `51997946208` |
+| CodeQL / Dependency Review | **PASS** | CodeQL run `51997946211`; Dependency Review run `51997946192` |
+
+The candidate APK is suitable for focused physical smoke testing of the PR #20/#21 changes. It is debug-signed and is **not** a production or RuStore release. The artifact SHA-256 is `72322c7e1d8c44431822c7a4249b2918b8a56f59c36a46ff1ac7b04907d068e5` (18,185,017 bytes). Core physical acceptance remains complete by user confirmation; only the focused new-feature checks below are requested.
+
+### Focused physical checks for this candidate
+
+1. Share a trip itinerary and confirm Android Sharesheet text is bilingual and excludes private notes, booking references, accommodation, documents, contacts, budgets and expenses.
+2. Copy an itinerary and paste it into a local text field to verify formatting.
+3. Open an emergency contact in the dialler; confirm the number is prefilled and no call is placed automatically.
+4. Verify the top status bar and bottom gesture/navigation area do not obscure content, using both gesture and three-button navigation if available.
+5. Scroll a long secondary screen and confirm its final controls remain above the navigation area.
+
+PR #21 remains open, draft and unmerged. PR #20, #18 and #19 also remain open/unmerged. No production signing, RuStore upload or publication has occurred.
