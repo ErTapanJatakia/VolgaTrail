@@ -114,7 +114,7 @@ private fun formatUtcStamp(value: String?): String {
 private fun stableEventUid(tripId: Long, eventId: Long): String {
     val digest = MessageDigest.getInstance("SHA-256")
         .digest("VolgaTrail:$tripId:$eventId".toByteArray(Charsets.UTF_8))
-    val token = digest.take(16).joinToString("") { "%02x".format(it) }
+    val token = digest.take(16).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     return "$token@volgatrail.local"
 }
 
