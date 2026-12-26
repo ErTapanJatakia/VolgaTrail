@@ -35,10 +35,8 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0 cmdline-tools;latest
 
-      - name: Set up Gradle 8.9
+      - name: Configure Gradle wrapper caching
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "8.9"
 
       - name: Verify required release signing secrets exist
         env:
@@ -60,7 +58,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/volgatrail-release.jks"
 
       - name: Run debug and release unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:testReleaseUnitTest
 
       - name: Assemble signed release APK
         env:
@@ -68,7 +66,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Clean up temporary keystore
         if: always()
