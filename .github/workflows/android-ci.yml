@@ -140,6 +140,14 @@ jobs:
       - name: Run debug unit and Robolectric tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
+      - name: Diagnose AGP 9 release test task registration
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :app:tasks --all | grep -Ei '(^|:)test.*release|release.*test|unitTest' || true
+          echo '--- Android Components release test variants ---'
+          ./gradlew --no-daemon --stacktrace :app:properties | grep -Ei 'buildTypes|testOptions|enableUnitTestCoverage' || true
+
       - name: Run release unit and Robolectric tests
         run: ./gradlew --no-daemon --stacktrace :app:testReleaseUnitTest
 
