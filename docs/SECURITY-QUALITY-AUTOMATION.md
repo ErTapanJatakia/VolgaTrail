@@ -4,7 +4,7 @@
 
 | Control | Tool | Scope | Initial enforcement |
 |---|---|---|---|
-| Kotlin static analysis | Detekt 1.23.8 | Android Kotlin source and tests | Report-only baseline; findings uploaded as SARIF |
+| Kotlin static analysis | Detekt 2.0.0-alpha.8 | Android Kotlin source and tests | Report-only baseline; findings uploaded as SARIF |
 | Dependency inventory | Anchore Syft | Resolved debug runtime classpath (Gradle artifacts) | Required non-empty CycloneDX inventory |
 | Dependency vulnerability scan | Anchore Grype | Syft CycloneDX SBOM | Report-only; SARIF uploaded to GitHub code scanning |
 | Dependency vulnerability scan | Google OSV-Scanner | Same CycloneDX SBOM | Findings uploaded to GitHub code scanning; scanner errors fail CI |
@@ -125,3 +125,24 @@ The 55 advisory IDs reported by each build-graph scanner overlap in scope but th
 ### Remaining interpretation
 
 The build-dependency scanner findings and the previously reported repository-wide Dependabot alert inventory are separate sources. The previously reported **64 Dependabot alerts** have not yet been retrieved and reconciled by unique advisory ID through an available connector endpoint; do not claim they are closed. PR #18 remains open/unmerged. No production signing, RuStore upload or publication has occurred.
+
+
+## AGP 9.5.3 candidate validation — 2026-12-26 (PR #19)
+
+Validated candidate head `cf171c5e5c74ae84b66784fef4ff8e16c49e3af1`:
+
+- Android CI [51882917978](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882917978): **PASS**. Debug and release each passed **181/181 tests** across 17 suites (0 failures, 0 errors, 0 skipped). The AGP 9 unit-test variant default was corrected with `android.onlyEnableUnitTestForTheTestedBuildType=false`; both release and debug test tasks are now present and executed. Do not remove the release test gate.
+- CodeQL [51882918019](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918019): **PASS** on Kotlin source build.
+- Gitleaks [51882918100](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918100): **PASS**.
+- Dependency Review [51882918141](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918141): **PASS**.
+- Gradle dependency submission [51882910961](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882910961): **PASS**.
+- Independent installable debug APK lane: **PASS**. The APK remains a debug-signed artifact, not a production release.
+- Offline boundary: **PASS**. Merged manifest has `allowBackup=false` and no app permissions other than the AndroidX dynamic receiver permission; package/version metadata verified as `com.volgatrail.app` / `1.0.0` / code `1`.
+- Android Lint: **0 errors / 38 warnings**.
+- JaCoCo: **430 / 11,560 executable lines (3.72%)**; baseline remains low and is not a release coverage threshold.
+- Runtime SBOM: **28 components**, Grype **0 findings**, OSV **0 findings**.
+- Gradle build/plugin graph: **408 components**, Grype **20 matches / 19 advisory IDs**, OSV **20 results / 19 advisory IDs**. Compared with the PR #18 baseline (429 components, 94 Grype matches / 55 IDs, 96 OSV results / 55 IDs), the candidate graph has fewer resolved components and fewer scanner matches. This is a measured improvement, not a clean build-tool dependency result.
+- The remaining build-graph findings concern build/test tooling, not the app runtime SBOM. Current affected packages include JDOM2 2.0.6, HttpClient 4.5.6, Commons Lang 3.16.0, LZ4 Java 1.7.1, OpenTelemetry API 1.41.0, Bouncy Castle 1.80.2, Guava 33.3.1/33.4.0, and jose4j 0.9.5. Several have known fixed releases; others are pinned transitively by AGP, Kotlin analysis, Jetifier or bundletool. Remediation must preserve toolchain compatibility and be verified by a regenerated graph and full CI. Do not force versions indiscriminately.
+- MobSF remains a debug-only assessment: 0 trackers; manifest analysis 2 high / 3 warning (including debug-enabled and minSdk 24 heuristics); code analysis 0 high / 2 warning (generic SQLite raw-query heuristic and a hardcoded-information finding mapped to decompiled `ModuleEntry.java`). The report also contains one opaque secret-hash indicator; its source has not yet been identified, so do not state that the scan is secret-free. No network-security findings were reported. Repeat MobSF against the production-signed release APK and reconcile the opaque indicator before publication.
+
+PR #19 remains open and unmerged. These results validate the candidate branch only; they do not change the main-branch release gates or authorise merge, production signing, RuStore upload, or publication.
