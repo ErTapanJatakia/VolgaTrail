@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ContactPhone
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DirectionsTransit
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.outlined.Hotel
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -78,6 +80,7 @@ import com.volgatrail.app.ui.state.classifyTrip
 import com.volgatrail.app.ui.state.computeBudgetSnapshot
 import com.volgatrail.app.ui.state.populatedWorkspaceModulesCount
 import com.volgatrail.app.ui.state.sumExpensesExact
+import com.volgatrail.app.ui.state.formatTripForSharing
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -89,6 +92,8 @@ fun TripDetailScreen(
     onOpenExpenses: (Long) -> Unit,
     onOpenPacking: () -> Unit,
     onAddExpense: (Long) -> Unit,
+    onShareItinerary: (String) -> Unit,
+    onCopyItinerary: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -351,6 +356,34 @@ fun TripDetailScreen(
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(tr(english, "Изменить", "Edit"))
+                    }
+                    FilledTonalButton(
+                        onClick = { onShareItinerary(formatTripForSharing(trip, detail, english)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("trip_detail_share_itinerary_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(tr(english, "Поделиться", "Share"))
+                    }
+                    OutlinedButton(
+                        onClick = { onCopyItinerary(formatTripForSharing(trip, detail, english)) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("trip_detail_copy_itinerary_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(tr(english, "Копировать", "Copy"))
                     }
                     FilledTonalButton(
                         onClick = { onOpenModule(TripModuleType.CONTACTS) },
