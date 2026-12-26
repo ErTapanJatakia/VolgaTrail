@@ -5,12 +5,15 @@ import org.gradle.api.tasks.testing.Test
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
-    id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("dev.detekt")
     // Registers JacocoTaskExtension on JVM Test tasks for Robolectric agent options.
     id("jacoco")
 }
+
+// AGP is supplied by the root buildscript classpath, whose transitive
+// dependencies are pinned to patched versions in root build.gradle.kts.
+apply(plugin = "com.android.application")
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 
