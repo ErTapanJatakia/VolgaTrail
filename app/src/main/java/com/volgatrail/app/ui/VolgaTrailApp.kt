@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.volgatrail.app.R
 import com.volgatrail.app.expensesForTrip
-import com.volgatrail.app.ui.state.formatTripForSharing
 import com.volgatrail.app.ui.components.BrandedSplashScreen
 import com.volgatrail.app.ui.components.ConfirmDeleteTripDialog
 import com.volgatrail.app.ui.components.ErrorBanner
