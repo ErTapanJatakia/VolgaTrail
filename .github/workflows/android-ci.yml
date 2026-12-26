@@ -142,11 +142,32 @@ jobs:
           done
           exit 1
 
-      - name: Upload Detekt findings to GitHub code scanning
-        if: always() && hashFiles('app/build/reports/detekt/detekt.sarif') != ''
+      # Detekt is a code-quality/style analyser, not a security scanner. Keep its
+      # complete SARIF report in the quality artifact, but retire its historical
+      # code-scanning category so style findings do not inflate security alerts.
+      - name: Prepare empty Detekt security category
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p app/build/reports/detekt
+          cat > app/build/reports/detekt/detekt-security-empty.sarif <<'SARIF'
+          {
+            "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "detekt" } },
+                "results": []
+              }
+            ]
+          }
+          SARIF
+
+      - name: Retire legacy Detekt style alerts from GitHub code scanning
+        if: always()
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: app/build/reports/detekt/detekt.sarif
+          sarif_file: app/build/reports/detekt/detekt-security-empty.sarif
           category: detekt-kotlin
 
       - name: Run debug unit and Robolectric tests
@@ -512,6 +533,7 @@ jobs:
             app/build/reports/tests/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
+            app/build/reports/detekt/
             app/build/reports/coverage/test/debug/
             app/build/reports/sbom/
             app/build/reports/grype/
