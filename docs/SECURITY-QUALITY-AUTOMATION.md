@@ -146,3 +146,41 @@ Validated candidate head `cf171c5e5c74ae84b66784fef4ff8e16c49e3af1`:
 - MobSF remains a debug-only assessment: 0 trackers; manifest analysis 2 high / 3 warning (including debug-enabled and minSdk 24 heuristics); code analysis 0 high / 2 warning (generic SQLite raw-query heuristic and a hardcoded-information finding mapped to decompiled `ModuleEntry.java`). The report also contains one opaque secret-hash indicator; its source has not yet been identified, so do not state that the scan is secret-free. No network-security findings were reported. Repeat MobSF against the production-signed release APK and reconcile the opaque indicator before publication.
 
 PR #19 remains open and unmerged. These results validate the candidate branch only; they do not change the main-branch release gates or authorise merge, production signing, RuStore upload, or publication.
+
+
+## JaCoCo/Robolectric correction and latest PR #19 validation — 2026-12-26
+
+Validated PR #19 source head `504e2fc9e7cad95dad4a43b593ebe9fc32a1c58a` (GitHub merge ref `b7966dc6532fe0cc595c0dbe8ab19dbb41cce056`):
+
+- Android CI [51893812586](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812586): **PASS**. Kotlin debug/release compile, Detekt, debug and release Robolectric tests, Android Lint, JaCoCo, runtime and build-graph scans, MobSF, offline boundary and metadata verification all completed.
+- Debug tests: **181/181**, 17 suites, 0 failures/errors/skips. Release tests: **181/181**, 17 suites, 0 failures/errors/skips.
+- CodeQL [51893812558](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812558): **PASS**.
+- Gitleaks [51893812494](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812494): **PASS**.
+- Dependency Review [51893812518](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812518): **PASS**.
+- Gradle dependency submission [51893804841](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893804841): **PASS**.
+- Independent installable debug APK lane: **PASS**; debug-signed only.
+- Offline boundary and metadata: **PASS**; package `com.volgatrail.app`, version `1.0.0`, code `1`, `allowBackup=false`, no INTERNET/network permission.
+
+### Coverage result — correction is effective
+
+The missing Gradle `jacoco` plugin was the root cause of the first no-location instrumentation attempt failing during task configuration. Applying the plugin registered `JacocoTaskExtension`; retaining `isIncludeNoLocationClasses=true` and excluding `jdk.internal.*` allowed Robolectric sandbox classes to be instrumented safely. The new JaCoCo XML proves the prior 3.72% result was an instrumentation undercount and must be superseded.
+
+| Metric | Covered / total | Coverage |
+|---|---:|---:|
+| Lines | 9,626 / 11,560 | **83.27%** |
+| Branches | 2,167 / 3,768 | **57.51%** |
+| Instructions | 72,818 / 93,136 | **78.18%** |
+| Methods | 1,118 / 1,528 | **73.17%** |
+| Classes | 99 / 105 | **94.29%** |
+
+Critical persistence code is now represented: `LocalTripStore` has 1,073/1,081 lines covered (99.26%), and `VolgaTrailDatabaseHelper` has 159/159 lines covered (100%). `VolgaTrailViewModel` has 522/741 lines covered (70.45%). This is JVM/Robolectric coverage, not physical-device coverage; branch gaps and untested UI/security paths still need risk-based review. Do not set an arbitrary threshold solely from this result.
+
+### Latest security scan — same candidate artifact
+
+- Runtime SBOM: 28 components; Grype 0 results and OSV 0 results.
+- Gradle build/plugin graph: 408 components; Grype 20 results / 19 rule IDs; OSV 20 results / 19 rule IDs. Build-time findings remain open and require owning-tool remediation or documented disposition.
+- MobSF debug scan: 0 trackers; no network-security findings; code analysis 0 high / 2 warnings. The generic SQLite raw-query heuristic remains for source review. The decompiled `ModuleEntry.java:100` hardcoded-information mapping remains unresolved.
+- Important correction to earlier wording: MobSF's `secrets` field contains one opaque hash-like indicator (`64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`). It is **not reconciled**; therefore do not describe this scan as secret-free. Earlier debug-scan statements saying “no detected secrets” are superseded by this finding.
+- The debug certificate/`debuggable=true` observations are expected for this debug artifact; minSdk 24 is the intentional Android 7.0 support floor. A production-signed release scan remains mandatory.
+
+PR #19 remains open, draft and unmerged. No production signing, RuStore upload or publication has occurred or been authorised.
