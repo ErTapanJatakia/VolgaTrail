@@ -1,10 +1,9 @@
 # VolgaTrail — Release-Candidate Readiness Report
 
-Updated after **Release Hardening (Gitleaks wording, original PR #16 Blue WCAG badge integration, and acceptance/release-gate reconciliation)**.  
+Updated after **Release Hardening and clean-mainline quality/security pipeline validation (PR #18)**.  
 Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`, `PENDING`, or `BLOCKED`.
 
-> No `.git` metadata directory, `gh` CLI, `gitleaks` CLI, GitHub push token, Android Emulator/ADB, or release keystore is available in this build container.  
-> Nothing in this report claims Gitleaks CLI execution, remote PR creation/merging, GitHub Actions execution, signed release APK generation, specialised assistive-technology completion, RuStore upload, or WCAG certification.
+> Live GitHub verification: commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c` remains on `main`. PR #18 head `84096cfb13e3ea1c8d434e6a0b11a72eafa7cce7` passed Android CI run `51868287146`, CodeQL run `51868287162`, Gitleaks run `51868287180`, Dependency Review run `51868287157`, and Gradle dependency submission run `51868280898`. Debug and release each passed 181/181 tests; offline-boundary and APK metadata verification passed. Runtime Grype/OSV returned zero findings for the 28-component debug runtime SBOM; separate build/plugin scans reported 94 Grype matches and 96 OSV results across 55 distinct advisory IDs each in the 429-component build graph. MobSF completed against the debug APK. PR #18 remains open and unmerged. Core physical-device acceptance is complete per user confirmation. No production release signing, RuStore upload, publication, or WCAG certification is claimed.
 
 ---
 
@@ -15,31 +14,33 @@ Every item carries an explicit status: `PASS`, `COMPLETE`, `FAIL`, `NOT TESTED`,
 | Application identity & version | `PASS` | `applicationId = "com.volgatrail.app"`, `namespace = "com.volgatrail.app"`, `versionName = "1.0.0"`, `versionCode = 1`, `minSdk = 24`, `targetSdk = 35`, `compileSdk = 35` |
 | Offline-only privacy boundary | `PASS` | Zero `<uses-permission>` declarations in `AndroidManifest.xml`, only AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` in merged manifest, `allowBackup="false"`, zero network/cloud/ads/analytics/billing dependencies |
 | APK & merged manifest metadata | `PASS` | `scripts/verify_offline_and_metadata.sh debug` + `apkanalyzer` confirm `com.volgatrail.app`, `1.0.0`, `1`, `allowBackup=false`, zero prohibited permissions |
-| Gitleaks wording fix (`docs/PRIVACY-DATA-FLOW.md`) | `PASS` (edited) / `NOT TESTED` (CLI scan) | Reworded line 46 to `256-bit derived encryption material, AES-GCM` while keeping all exact crypto details (PBKDF2-HMAC-SHA256, 120,000 iterations, 16-byte random salt, 12-byte random IV, 128-bit authentication tag, associated-data header check). No changes to `BackupEncryption.kt` and no allowlists added. Local `gitleaks` binary is absent; scan must run in GitHub Actions `secret-scan.yml` |
+| Gitleaks wording fix (`docs/PRIVACY-DATA-FLOW.md`) | `PASS` | GitHub Secret Leak Detection run `51716705608` passed on `main` commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c`; no allowlist or encryption implementation changes |
 | Original Blue & Gold WCAG badge assets (PR #16) | `PASS` | Retrieved verbatim from PR #16 (`ErTapanJatakia-patch-1`, commit `1d90979433c281b0a93e296a503d8a9633589bc6`) and stored in `assets/branding/`: Blue (`368 × 130`, SHA-256 `e9ca9c2b3a39228322e0ce8b26570a69ad9179487994199e9045cc542ea77d27`) and Gold (`368 × 130`, SHA-256 `b2e2ade377cfd0e0ddf244cbe2a66abce61d5bffc0ee113dd38937045f94a531`). Blue PNG copied verbatim to `app/src/main/res/drawable/img_wcag_2_2_aa_blue.png` and supplied to both `BrandedSplashScreen` and `AccessibilityStatementScreen` from `VolgaTrailApp.kt`. Outdated `"awaiting upload"` copy removed |
 | Kotlin compilation (Debug & Release) | `PASS` | `:app:compileDebugKotlin` and `:app:compileReleaseKotlin` succeeded |
-| Automated unit & Robolectric tests (Debug) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
-| Automated unit & Robolectric tests (Release) | `PASS` | **180 / 180** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
-| Android Lint (`:app:lintDebug`) | `PASS` | **`0 errors, 21 warnings`** (new densityless `drawable/img_wcag_2_2_aa_blue.png` `IconLocation` warning matches existing PNG drawables) |
+| Automated unit & Robolectric tests (Debug) | `PASS` | **181 / 181** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
+| Automated unit & Robolectric tests (Release) | `PASS` | **181 / 181** passed across **17** suites (0 failed, 0 errors, 0 skipped) |
+| Android Lint (`:app:lintDebug`) | `PASS` | **`0 errors, 61 warnings`** on latest PR #18 validation; warnings require category-by-category triage and are not 61 confirmed defects |
+| JaCoCo debug JVM/Robolectric line coverage | `BASELINE — LOW` | **430 / 11,560 executable lines (3.72%)**. Report generated and inspected; expand meaningful tests before considering a threshold. Not a physical-device coverage metric. |
 | `:app:assembleDebug` | `PASS` | Debug APK assembled and verified via `scripts/verify_offline_and_metadata.sh debug` |
+| MobSF debug APK assessment | `TRIAGED — DEBUG ONLY` | Latest report: 0 trackers; manifest analysis 2 high / 3 warning, code analysis 0 high / 2 warning. High observations include debug-only `debuggable=true` and the deliberate minSdk 24 compatibility floor; AndroidX/Compose exported components and ProfileInstaller warnings need release-manifest recheck. Generic SQLite raw-query warning reviewed against static SQL and bind arguments; hardcoded-information warning remains open for source-line reconciliation. No security score was reported in this run. Repeat against signed release APK. |
 | Core physical-device acceptance | `COMPLETE` | Confirmed by the user (not re-requested) |
 | Specialised accessibility assessments | `PENDING` | End-to-end **TalkBack**, **Switch Access**, **Android magnification**, and **physical keyboard** focus traversal on physical hardware remain separately tracked as pending |
-| PR A GitHub branch / PR / CI run | `BLOCKED` | Container lacks `.git`, `gh`, and GitHub push credentials; changes are ready in workspace to commit on a new feature branch from `main` |
-| PR B (`automation/coverage-quality-baseline`, PR #15) Detekt retry patch | `BLOCKED` | Container lacks `.git` / push credentials; exact patch prepared from live PR #15 commit `41b1412b51849c76451ba472c99a0d7842562a10` to retry `:app:detekt` up to 3 times with `--max-workers=2` and increasing delays (`30s`, `60s`) while preserving exit-on-failure, SARIF upload, tests, lint, JaCoCo, SBOM, Grype, OSV, and MobSF stages |
+| PR A implementation | `COMPLETE — committed directly to main` | Commit `a771e2c89ba7d8c0889a003b484ddce29fc0816c`; no separate PR A was created |
+| Quality/security pipeline integration | `PASS — PR validation` | PR #18 head `84096cfb13e3ea1c8d434e6a0b11a72eafa7cce7`: Android CI, CodeQL, Gitleaks, Dependency Review and Gradle dependency submission all passed. Runtime SBOM Grype/OSV: 0 findings each. Build graph Grype: 94 matches / 55 IDs; OSV: 96 results / 55 IDs. Build-tool findings remain under remediation triage. PR is open/unmerged. |
 | Production release signing (`:app:assembleRelease`) | `BLOCKED` | Production keystore secrets (`ANDROID_KEYSTORE_*`) are not available in this environment |
-| RuStore submission & publication | `BLOCKED` | Pending PR A & PR B merges/CI completion, Gitleaks clean CI scan, signed release APK + `apksigner` verification, and store listing review |
+| RuStore submission & publication | `BLOCKED` | Pending PR #18 review/merge, production-signed APK + `apksigner` verification, final release audit, specialised accessibility review, and store listing review |
 
 ---
 
-## Verified Automated Test Inventory (180 / 180)
+## Verified Automated Test Inventory (181 / 181)
 
-Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` and `app/build/test-results/testReleaseUnitTest/TEST-*.xml`:
+Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` and `app/build/test-results/testReleaseUnitTest/TEST-*.xml` in run `51868287146`:
 
 | Test Class | Debug | Release | Failed / Errors / Skipped |
 | --- | ---: | ---: | --- |
 | `AccessibilityComplianceTest` | 7 | 7 | 0 / 0 / 0 |
 | `AccessibilityStatementScreenTest` | 3 | 3 | 0 / 0 / 0 |
-| `BackupValidationTest` | 38 | 38 | 0 / 0 / 0 |
+| `BackupValidationTest` | 39 | 39 | 0 / 0 / 0 |
 | `BrandedSplashAndLogoTest` | 12 | 12 | 0 / 0 / 0 |
 | `ComposeUiAcceptanceTest` | 6 | 6 | 0 / 0 / 0 |
 | `DestinationGuideTest` | 7 | 7 | 0 / 0 / 0 |
@@ -54,13 +55,131 @@ Exact counts parsed from `app/build/test-results/testDebugUnitTest/TEST-*.xml` a
 | `TripModelTest` | 27 | 27 | 0 / 0 / 0 |
 | `TripWorkspaceHelpersTest` | 9 | 9 | 0 / 0 / 0 |
 | `UiModernisationTest` | 4 | 4 | 0 / 0 / 0 |
-| **Total** | **180** | **180** | **0 / 0 / 0** |
+| **Total** | **181** | **181** | **0 / 0 / 0** |
 
 ---
 
 ## Remaining Production Signing & RuStore Submission Requirements
 
-1. **Apply PR A & PR B on GitHub:** Push workspace PR A changes to a new feature branch from `main`, run `secret-scan.yml` (Gitleaks) and `android-ci.yml`, apply the PR B Detekt retry step on `automation/coverage-quality-baseline` (PR #15), run the full PR #15 CI pipeline, and record actual JaCoCo coverage without forcing arbitrary thresholds.
+1. **Quality pipeline review:** PR #18 head `0413b34ee1e3cb151ea438a37ec2567d0e2904e4` passed Android CI, CodeQL, Gitleaks and Dependency Review on Gradle 8.14.8 / AGP 8.13.2 / Kotlin 2.4.21. The follow-up backup-preview commit is awaiting fresh validation. Review the uploaded reports and finish the remaining source-level MobSF warning disposition; keep coverage at a measured 3.72% baseline with no arbitrary threshold.
 2. **Release Signing Secrets:** Configure `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` in GitHub Actions to produce and verify the signed release APK/AAB (`apksigner verify --verbose --print-certs`).
 3. **Specialised Accessibility Follow-Up (Optional/Recommended):** Complete real-device TalkBack, Switch Access, Android magnification, and physical-keyboard traversal checks separately from the already-completed core physical-device acceptance.
 4. **RuStore Review Inputs:** Confirm store metadata, privacy policy URL/copy, screenshots, and signed release binary checksums before manual upload (no automated upload or publishing performed).
+
+
+## Follow-up implementation — backup preview
+
+PR #18 adds `LocalTripStore.previewBackup(InputStream)` and
+`LocalTripStore.previewEncryptedBackup(InputStream, CharArray)`. Both reuse the
+current strict parser and checksum/schema validation but skip the database
+replacement transaction. Encrypted preview continues to use the existing
+`VTB1` envelope; it does not adopt PR #4's incompatible `VGBK` format or
+its different KDF defaults. Input, encrypted-envelope, and decrypted plaintext
+buffers are wiped after use.
+
+A Robolectric regression test verifies that plaintext and encrypted preview
+return import counts while preserving the pre-existing trip records, language
+preference, and database-integrity report. The code and test are committed on
+PR #18, but fresh CI validation is required before marking this item PASS.
+
+
+## Latest validation update — 2026-12-26
+
+Latest PR #18 head: `84096cfb13e3ea1c8d434e6a0b11a72eafa7cce7`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Android CI | `PASS` | [Run 51868287146](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51868287146); debug 181/181 and release 181/181, 17 suites each, zero failures/errors/skips |
+| CodeQL | `PASS` | [Run 51868287162](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51868287162) |
+| Gitleaks | `PASS` | [Run 51868287180](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51868287180) |
+| Dependency Review | `PASS` | [Run 51868287157](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51868287157) |
+| Gradle dependency submission | `PASS` | [Run 51868280898](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51868280898); 429 resolved components/nodes |
+| Independent debug APK | `PASS` | Built and uploaded; debug-only, not production-signed |
+| Offline boundary / APK metadata | `PASS` | No INTERNET/network permission; package/version/backup metadata verification completed |
+| JaCoCo | `BASELINE — LOW` | 430/11,560 lines = 3.72%; branch 5.86%, instructions 3.10%, methods 8.38%, classes 23.81% |
+| Android Lint | `PASS WITH WARNINGS` | 0 errors / 61 warnings; review by category, no blanket suppression |
+
+### Build-tool dependency risk
+
+The separate 429-component Gradle build/plugin graph produced 94 Grype matches across 55 advisory IDs and 96 OSV results across 55 advisory IDs. These are build/test toolchain dependencies, not findings in the 28-component runtime SBOM (which returned zero findings in both scanners). The 14 affected package families include Netty, Bouncy Castle, Commons Compress, Guava, JDOM2, jose4j and protobuf. Do not blindly force transitive versions; remediate through compatible Gradle/AGP/Google Testing Platform/gRPC dependency upgrades and rerun full validation.
+
+### Updated release gate interpretation
+
+- Core physical-device acceptance remains `COMPLETE` by user confirmation; no repeat requested.
+- Specialised TalkBack, Switch Access, Android magnification and physical-keyboard traversal remain `PENDING`.
+- MobSF is still debug-only: 0 trackers, no detected secrets/network-security findings; debug certificate/debuggable and minSdk24 observations need a production-release scan. Source reconciliation of the decompiled `ModuleEntry.java` hardcoded-information warning remains open.
+- The previously reported 64 repository-wide Dependabot alerts remain unreconciled; build graph scanner results do not prove those alerts are resolved.
+- PR #18 remains open and unmerged. Production signing, signed-release MobSF/certificate verification, RuStore upload and publication remain blocked pending their respective gates and explicit authorization.
+
+
+## AGP 9.5.3 migration candidate — PR #19 validation (2026-12-26)
+
+Candidate head at validation: `cf171c5e5c74ae84b66784fef4ff8e16c49e3af1`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Android CI | `PASS` | [Run 51882917978](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882917978) |
+| Debug unit/Robolectric tests | `PASS` | 181/181, 17 suites, 0 failures/errors/skips |
+| Release unit/Robolectric tests | `PASS` | 181/181, 17 suites, 0 failures/errors/skips |
+| CodeQL | `PASS` | [Run 51882918019](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918019) |
+| Gitleaks | `PASS` | [Run 51882918100](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918100) |
+| Dependency Review | `PASS` | [Run 51882918141](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882918141) |
+| Gradle dependency submission | `PASS` | [Run 51882910961](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51882910961) |
+| Independent installable debug APK | `PASS` | Uploaded as run artifact; debug-signed only |
+| Offline boundary / APK metadata | `PASS` | `com.volgatrail.app`, `1.0.0`, code 1, `allowBackup=false`, no app permissions beyond AndroidX dynamic receiver permission |
+| Android Lint | `PASS WITH WARNINGS` | 0 errors / 38 warnings |
+| JaCoCo | `BASELINE — LOW` | 430 / 11,560 executable lines = 3.72% |
+| Runtime dependency SBOM | `PASS — NO FINDINGS` | 28 components; Grype 0 and OSV 0 |
+| Gradle build/plugin dependency graph | `REMEDIATION REQUIRED` | 408 components; Grype 20 matches / 19 advisory IDs; OSV 20 results / 19 advisory IDs |
+| MobSF | `DEBUG-ONLY / TRIAGE OPEN` | 0 trackers; manifest 2 high / 3 warnings; code 0 high / 2 warnings; one opaque secret-hash indicator remains unidentified |
+
+### AGP 9 release test task root cause and correction
+
+AGP 9 defaults to creating unit-test components only for the tested build type. Setting `enableUnitTestCoverage = true` on the release build type alone did not register the release unit-test task. The candidate now sets `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties`, preserving both debug and release test variants. The latest CI run executed both variants successfully (181/181 each). The release test step remains a required CI gate.
+
+### Build/plugin vulnerability comparison
+
+The candidate build graph has 408 components versus 429 in the prior PR #18 baseline. Grype results reduced from 94 matches / 55 distinct advisory IDs to 20 / 19; OSV results reduced from 96 / 55 to 20 / 19. Runtime SBOM remains clean in both scans (28 components, zero findings). The candidate still contains vulnerable build-time packages, including JDOM2 2.0.6, HttpClient 4.5.6, Commons Lang 3.16.0, LZ4 Java 1.7.1, OpenTelemetry API 1.41.0, Bouncy Castle 1.80.2, Guava 33.3.1/33.4.0, and jose4j 0.9.5. These findings must be addressed or formally dispositioned with toolchain-compatible upgrades and a fresh scan. Do not describe the build graph as clean or these components as app runtime dependencies.
+
+### MobSF source review status
+
+The candidate debug APK scan reported no network-security findings and zero trackers. The debug certificate and `debuggable=true` observations are expected for the debug APK; minSdk 24 is the deliberate Android 7.0 support floor. The generic SQLite raw-query warning remains subject to static-query/bind-argument review. A hardcoded-information warning maps to decompiled `ModuleEntry.java`, and the report contains one opaque secret-hash indicator; neither has been conclusively reconciled to a source value. Keep both open and repeat the assessment against the production-signed release APK.
+
+PR #19 remains open and unmerged. Main remains unchanged at `a771e2c89ba7d8c0889a003b484ddce29fc0816c`. No production signing, RuStore upload, or publication has been performed or authorised.
+
+
+## PR #19 JaCoCo/Robolectric correction and latest validation — 2026-12-26
+
+Latest validated source head: `504e2fc9e7cad95dad4a43b593ebe9fc32a1c58a`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Android CI | **PASS** | [Run 51893812586](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812586) |
+| Debug tests | **PASS** | 181/181; 17 suites; 0 failures/errors/skips |
+| Release tests | **PASS** | 181/181; 17 suites; 0 failures/errors/skips |
+| CodeQL | **PASS** | [Run 51893812558](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812558) |
+| Gitleaks | **PASS** | [Run 51893812494](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812494) |
+| Dependency Review | **PASS** | [Run 51893812518](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893812518) |
+| Gradle dependency submission | **PASS** | [Run 51893804841](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51893804841) |
+| Independent debug APK | **PASS** | Uploaded; debug-signed, not production-signed |
+| Offline boundary / metadata | **PASS** | `com.volgatrail.app`, `1.0.0`, code 1, `allowBackup=false`, no INTERNET/network permission |
+| JaCoCo lines | **83.27%** | 9,626 / 11,560 |
+| JaCoCo branches | **57.51%** | 2,167 / 3,768 |
+| JaCoCo instructions | **78.18%** | 72,818 / 93,136 |
+| JaCoCo methods | **73.17%** | 1,118 / 1,528 |
+| JaCoCo classes | **94.29%** | 99 / 105 |
+| Runtime SBOM | **0 scanner results** | 28 components; Grype 0, OSV 0 |
+| Gradle build/plugin graph | **REMEDIATION OPEN** | 408 components; Grype 20 / 19 rule IDs; OSV 20 / 19 rule IDs |
+
+### JaCoCo root cause and coverage interpretation
+
+The first attempt configured `JacocoTaskExtension` without applying Gradle's `jacoco` plugin, so the extension was absent when Gradle configured the test tasks. PR #19 now applies `id("jacoco")` in the app module and retains Robolectric no-location instrumentation with `jdk.internal.*` excluded. The corrected report includes previously missing sandbox-defined classes: `LocalTripStore` 1,073/1,081 lines (99.26%), `VolgaTrailDatabaseHelper` 159/159 (100%), and `VolgaTrailViewModel` 522/741 (70.45%). The old 3.72% figure is superseded and should not be used as the current candidate baseline. This remains JVM/Robolectric coverage, not physical-device coverage; branch coverage is 57.51% and should guide risk-based test additions.
+
+### Security and release caveats
+
+- Runtime SBOM is 28 components with zero Grype/OSV results. The broader 408-component Gradle build/plugin graph still has 20 Grype results / 19 rule IDs and 20 OSV results / 19 rule IDs; remediation remains open.
+- MobSF debug APK: 0 trackers and no network-security findings. Code analysis reports 0 high / 2 warnings; SQLite raw-query review and the `ModuleEntry.java:100` mapping remain open.
+- MobSF also reports one opaque hash-like `secrets` indicator: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. It is not yet reconciled. Do not describe the debug scan as secret-free.
+- Debug certificate and debuggable findings are expected for the debug artifact; minSdk24 is intentional. A production-signed release APK scan and signing-certificate verification remain outstanding.
+- Core physical-device acceptance remains DONE by user confirmation. Specialised TalkBack, Switch Access, magnification and keyboard traversal remain pending.
+- PR #19 remains draft/open/unmerged. No production signing, RuStore upload or publication has occurred or been authorised.

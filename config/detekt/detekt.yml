@@ -1,0 +1,3 @@
+# Detekt 2.x configuration.
+# Keep the default Kotlin rules enabled while findings are collected in SARIF.
+# Enforcement remains report-only until existing findings are reviewed.

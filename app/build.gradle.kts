@@ -1,7 +1,15 @@
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.extensions.FailOnSeverity
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.api.tasks.testing.Test
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("dev.detekt")
+    // Registers JacocoTaskExtension on JVM Test tasks for Robolectric agent options.
+    id("jacoco")
 }
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -29,7 +37,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Collect JaCoCo coverage for local JVM tests, including Robolectric.
+            enableUnitTestCoverage = true
+        }
         release {
+            // Keep the release unit-test variant available under AGP 9.x.
+            enableUnitTestCoverage = true
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -40,9 +54,14 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
 }
 
 dependencies {
@@ -54,8 +73,42 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+detekt {
+    buildUponDefaultConfig.set(true)
+    allRules.set(false)
+    parallel.set(true)
+    failOnSeverity.set(FailOnSeverity.Never)
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+}
+
+// Robolectric defines app classes in a sandbox classloader without a CodeSource.
+// JaCoCo skips those classes unless no-location instrumentation is enabled.
+// Exclude JDK internals: instrumenting generated JDK classes can break the test JVM.
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+tasks.withType<Detekt>().configureEach {
+    reports {
+        html.required.set(true)
+        checkstyle.required.set(true)
+        sarif.required.set(true)
+        markdown.required.set(false)
+    }
+}
+
+// Resolve the complete debug runtime classpath into a workspace directory so
+// Syft/Grype/OSV can inventory Maven artifacts rather than guessing from DEX.
+val copyDebugRuntimeDependencies by tasks.registering(Copy::class) {
+    from(configurations.getByName("debugRuntimeClasspath"))
+    into(layout.buildDirectory.dir("dependency-inventory/debugRuntimeClasspath"))
 }
