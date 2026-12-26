@@ -287,3 +287,10 @@ Automated coverage includes three formatter unit tests (bilingual output, chrono
 ## Emergency contact dialer handoff — implementation candidate (2026-12-27)
 
 The emergency-contact card now exposes an accessible dialer action. It uses Android `ACTION_DIAL` with the saved phone number; it does not initiate a call and does not require `CALL_PHONE`. The existing copy-number action remains. A Compose integration assertion verifies the dial intent action and telephone URI. This is user-initiated and remains fully offline. CI validation is pending on PR #20.
+
+
+## Android system-bar safe-area requirement — 2026-12-27
+
+The phone Scaffold now applies Android `WindowInsets.safeDrawing` to its bottom and horizontal content edges. The top bar continues to consume the top safe inset itself. This is important on secondary screens that do not display the app's bottom navigation bar: their scrollable content must not extend behind the system navigation buttons or gesture handle. The same phone layout also respects horizontal display-cutout/gesture safe areas. Tablet navigation-rail handling remains unchanged.
+
+A Compose acceptance assertion checks that the Scaffold content viewport ends above the reported Android navigation-bar inset. The app retains edge-to-edge rendering so system bars can remain visually integrated with the selected theme; content, controls and scrollable material must not be obscured by those bars. Physical verification should include gesture navigation and three-button navigation, plus a secondary screen with long content.
