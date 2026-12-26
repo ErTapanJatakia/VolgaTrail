@@ -183,3 +183,30 @@ The first attempt configured `JacocoTaskExtension` without applying Gradle's `ja
 - Debug certificate and debuggable findings are expected for the debug artifact; minSdk24 is intentional. A production-signed release APK scan and signing-certificate verification remain outstanding.
 - Core physical-device acceptance remains DONE by user confirmation. Specialised TalkBack, Switch Access, magnification and keyboard traversal remain pending.
 - PR #19 remains draft/open/unmerged. No production signing, RuStore upload or publication has occurred or been authorised.
+
+
+## PR #19 latest head revalidation — 2026-12-26
+
+Latest PR head: `5b215fcfc9b01a5ba2ceb9183df5c50b334f61f6`.
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Android CI | **PASS** | [Run 51961619215](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619215) |
+| Debug and release unit/Robolectric tests | **PASS** | Both variants completed successfully; prior validated code head reports 181/181 each |
+| Independent installable debug APK | **PASS** | Same CI run; debug-signed only |
+| CodeQL | **PASS** | [Run 51961619332](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619332) |
+| Gitleaks | **PASS** | [Run 51961619331](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619331) |
+| Dependency Review | **PASS** | [Run 51961619263](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961619263) |
+| Gradle dependency submission | **PASS** | [Run 51961609369](https://github.com/ErTapanJatakia/VolgaTrail/actions/runs/51961609369) |
+| JaCoCo line / branch coverage | **83.27% / 57.51%** | 9,626/11,560 lines; 2,167/3,768 branches |
+| Runtime dependency SBOM | **0 scanner results** | 28 components; Grype 0, OSV 0 |
+| Gradle build/plugin graph | **REMEDIATION OPEN** | 408 components; Grype 20 / 19 rule IDs; OSV 20 / 19 rule IDs |
+| MobSF debug scan | **TRIAGE PARTIALLY CLOSED** | 0 trackers; no network-security findings; ModuleEntry source mapping resolved; opaque hash remains unresolved |
+
+### MobSF finding disposition
+
+The hardcoded-information warning at decompiled `ModuleEntry.java:100` maps through the fresh JaCoCo source report to the private Kotlin UI data class in `TripDetailScreen.kt:615–621`. Its fields contain only UI module metadata (key/title/subtitle/badge/icon/click callback), not sensitive values. This finding is now dispositioned as a source-mapped false positive. The generic SQLite raw-query warning has also been source-reviewed for the reported query families; values use bound arguments and dynamic identifiers come from fixed allowlists/maps.
+
+One separate opaque MobSF hash-like `secrets` indicator remains unresolved: `64bbee9deb17f2433a2f464e7880a82f306bf117c38a5da5e35bd2560d29022a`. Do not mark MobSF secret-free until it is reconciled. A production-signed release APK scan and signing-certificate verification are still required.
+
+PR #19 remains draft/open/unmerged. Main remains unchanged. Core physical-device acceptance is DONE by user confirmation; specialised TalkBack, Switch Access, magnification and keyboard traversal remain pending. No production signing, RuStore upload or publication has occurred or been authorised.
