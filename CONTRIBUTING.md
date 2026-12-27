@@ -45,10 +45,10 @@ Do not commit local build outputs, generated APKs, signing material, credentials
 
 1. Confirm the issue or agreed scope.
 2. Create a focused branch from the current main branch. Suggested names:
-   - feature/<short-description>
-   - fix/<short-description>
-   - docs/<short-description>
-   - security/<short-description>
+   - feature/short-description
+   - fix/short-description
+   - docs/short-description
+   - security/short-description
 3. Make the smallest coherent change that solves the agreed problem.
 4. Add or update tests and relevant documentation.
 5. Run the applicable checks locally.
