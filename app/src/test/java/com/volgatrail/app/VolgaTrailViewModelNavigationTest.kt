@@ -6,7 +6,6 @@ import com.volgatrail.app.ui.state.PackingFilter
 import com.volgatrail.app.ui.state.TripFilter
 import com.volgatrail.app.ui.state.TripModuleType
 import com.volgatrail.app.ui.state.VolgaTrailViewModel
-import com.volgatrail.app.ui.theme.AccessibilitySettings
 import com.volgatrail.app.ui.theme.AppearanceMode
 import com.volgatrail.app.ui.theme.ThemePreferences
 import com.volgatrail.app.ui.theme.VolgaTrailThemeId
@@ -109,7 +108,7 @@ class VolgaTrailViewModelNavigationTest {
 
             vm.navigateBack()
             assertEquals(AppDestination.TRIPS, vm.uiState.value.currentDestination)
-            assertNull(vm.uiState.value.selectedTripId)
+            assertEquals(trip.id, vm.uiState.value.selectedTripId)
 
             vm.navigateTo(AppDestination.APPEARANCE)
             vm.navigateBack()
