@@ -1,0 +1,155 @@
+name: VolgaTrail Release-Variant Security Audit
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/release-security-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: volgatrail-release-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-variant-audit:
+    name: Build temporary-signed release variant and scan with MobSF
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 cmdline-tools;latest
+
+      - name: Generate disposable CI-only signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          KEYSTORE="$RUNNER_TEMP/volgatrail-ci-audit.jks"
+          keytool -genkeypair -noprompt -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias ci-audit-only \
+            -keyalg RSA -keysize 3072 -validity 2 \
+            -dname "CN=VolgaTrail CI Audit Only, OU=NonProduction, O=VolgaTrail, C=IN"
+          chmod 600 "$KEYSTORE"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE"
+            echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASS"
+            echo "ANDROID_KEY_ALIAS=ci-audit-only"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Run debug and release unit tests
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:testReleaseUnitTest
+
+      - name: Assemble release variant with disposable CI key
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify release APK metadata, offline boundary, and temporary signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x scripts/verify_offline_and_metadata.sh
+          ./scripts/verify_offline_and_metadata.sh release app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
+          mkdir -p release-security-audit
+          sha256sum app/build/outputs/apk/release/app-release.apk > release-security-audit/release-apk-sha256.txt
+          echo "This APK was signed with a disposable CI-only key. It is not a production-signed deliverable and must not be distributed." > release-security-audit/IMPORTANT.txt
+
+      - name: Run MobSF static analysis against release variant
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MOBSF_API_KEY="$(openssl rand -hex 32)"
+          docker run -d --name volgatrail-release-mobsf -p 8000:8000 \
+            -e MOBSF_API_KEY="$MOBSF_API_KEY" -e MOBSF_API_ONLY=1 \
+            opensecurity/mobile-security-framework-mobsf:latest
+          cleanup() { docker rm -f volgatrail-release-mobsf >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 90); do
+            if curl --silent --show-error --fail \
+              -H "Authorization: $MOBSF_API_KEY" \
+              "http://127.0.0.1:8000/api/v1/scans?page=1" >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker logs volgatrail-release-mobsf || true
+            echo "MobSF did not become ready within 7.5 minutes."
+            exit 1
+          fi
+          upload="$(curl --silent --show-error --fail -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -F "file=@app/build/outputs/apk/release/app-release.apk" \
+            http://127.0.0.1:8000/api/v1/upload)"
+          hash="$(printf '%s' "$upload" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("hash", ""))')"
+          test -n "$hash" || { echo "MobSF upload returned no scan hash"; exit 1; }
+          mkdir -p release-security-audit/mobsf
+          curl --silent --show-error --fail --max-time 900 -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -d "hash=$hash&re_scan=0" \
+            http://127.0.0.1:8000/api/v1/scan \
+            > release-security-audit/mobsf/scan-response.json
+          curl --silent --show-error --fail --max-time 120 -X POST \
+            -H "Authorization: $MOBSF_API_KEY" \
+            -d "hash=$hash" \
+            http://127.0.0.1:8000/api/v1/report_json \
+            > release-security-audit/mobsf/report.json
+          python3 -m json.tool release-security-audit/mobsf/report.json >/dev/null
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("release-security-audit/mobsf/report.json").read_text(encoding="utf-8"))
+          summary = {
+              "security_score": report.get("security_score"),
+              "average_cvss": report.get("average_cvss"),
+              "file_name": report.get("file_name"),
+              "app_name": report.get("app_name"),
+              "package_name": report.get("package_name"),
+          }
+          Path("release-security-audit/mobsf/summary.json").write_text(
+              json.dumps(summary, indent=2) + "\\n", encoding="utf-8"
+          )
+          print(json.dumps(summary, indent=2))
+          PY
+
+      - name: Remove disposable signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/volgatrail-ci-audit.jks"
+
+      - name: Upload release-variant security report only
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: VolgaTrail-release-variant-security-audit-${{ github.run_id }}
+          path: release-security-audit/
+          if-no-files-found: warn
+          retention-days: 14
