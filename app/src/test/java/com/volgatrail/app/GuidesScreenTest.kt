@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -54,9 +53,9 @@ class GuidesScreenTest {
         }
 
         composeRule.onNodeWithTag("guide_card_${guide.id}").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(guide.nameRu).assertExists()
-        composeRule.onNodeWithText(guide.summaryRu).assertExists()
-        composeRule.onNodeWithText(guide.tipsRu).assertExists()
+        composeRule.onNodeWithText(guide.nameRu).assertIsDisplayed()
+        composeRule.onNodeWithText(guide.summaryRu).assertIsDisplayed()
+        composeRule.onNodeWithText(guide.tipsRu).assertIsDisplayed()
         composeRule.onNodeWithTag("guide_plan_trip_${guide.id}")
             .performScrollTo()
             .assertIsDisplayed()
@@ -86,14 +85,14 @@ class GuidesScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Search city or region").assertExists()
+        composeRule.onNodeWithText("Search city or region").assertIsDisplayed()
         composeRule.onNodeWithTag("guide_search_input").performTextInput("Atlantis")
         composeRule.onNodeWithText("No destinations found").assertIsDisplayed()
-        composeRule.onNodeWithText("Try searching for another city or region.").assertExists()
+        composeRule.onNodeWithText("Try searching for another city or region.").assertIsDisplayed()
         composeRule.onNodeWithTag("guide_reset_search_button").performClick()
 
         composeRule.onNodeWithTag("guide_card_${guide.id}").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(guide.nameEn).assertExists()
+        composeRule.onNodeWithText(guide.nameEn).assertIsDisplayed()
         composeRule.onNodeWithTag("guide_plan_trip_${guide.id}")
             .performScrollTo()
             .performClick()
@@ -120,9 +119,9 @@ class GuidesScreenTest {
         }
 
         guides.forEach { guide ->
-            composeRule.onNodeWithTag("guide_card_${guide.id}").assertExists()
+            composeRule.onNodeWithTag("guide_card_${guide.id}").assertIsDisplayed()
         }
         // Seven bundled guides leave one item in the final two-column row.
-        composeRule.onNodeWithTag("guide_card_${guides.last().id}").assertExists()
+        composeRule.onNodeWithTag("guide_card_${guides.last().id}").assertIsDisplayed()
     }
 }
