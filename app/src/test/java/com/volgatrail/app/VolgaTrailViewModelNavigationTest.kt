@@ -160,7 +160,7 @@ class VolgaTrailViewModelNavigationTest {
     }
 
     @Test
-    fun preferenceFiltersAndDialogTransitionsUpdateStateAndPersistLocally() {
+    fun preferencesFiltersAndDialogsPersistStateLocally() {
         val store = LocalTripStore(context)
         val prefs = ThemePreferences(context)
         val vm = VolgaTrailViewModel(store, prefs)
