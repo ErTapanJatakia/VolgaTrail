@@ -53,11 +53,11 @@ class GuidesScreenTest {
             }
         }
 
-        composeRule.onNodeWithTag("guide_card_\${guide.id}").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("guide_card_${guide.id}").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(guide.nameRu).assertExists()
         composeRule.onNodeWithText(guide.summaryRu).assertExists()
         composeRule.onNodeWithText(guide.tipsRu).assertExists()
-        composeRule.onNodeWithTag("guide_plan_trip_\${guide.id}")
+        composeRule.onNodeWithTag("guide_plan_trip_${guide.id}")
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
@@ -92,9 +92,9 @@ class GuidesScreenTest {
         composeRule.onNodeWithText("Try searching for another city or region.").assertExists()
         composeRule.onNodeWithTag("guide_reset_search_button").performClick()
 
-        composeRule.onNodeWithTag("guide_card_\${guide.id}").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("guide_card_${guide.id}").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(guide.nameEn).assertExists()
-        composeRule.onNodeWithTag("guide_plan_trip_\${guide.id}")
+        composeRule.onNodeWithTag("guide_plan_trip_${guide.id}")
             .performScrollTo()
             .performClick()
         assertEquals(guide.nameEn, plannedDestination)
@@ -120,9 +120,9 @@ class GuidesScreenTest {
         }
 
         guides.forEach { guide ->
-            composeRule.onNodeWithTag("guide_card_\${guide.id}").assertExists()
+            composeRule.onNodeWithTag("guide_card_${guide.id}").assertExists()
         }
         // Seven bundled guides leave one item in the final two-column row.
-        composeRule.onNodeWithTag("guide_card_\${guides.last().id}").assertExists()
+        composeRule.onNodeWithTag("guide_card_${guides.last().id}").assertExists()
     }
 }
