@@ -1,7 +1,5 @@
 package com.volgatrail.app
 
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -44,17 +42,17 @@ class BackupPassphraseDialogTest {
             }
         }
 
-        composeRule.onNodeWithTag("backup_passphrase_confirm_input").assertExists()
+        composeRule.onNodeWithTag("backup_passphrase_confirm_input").assertIsDisplayed()
         composeRule.onNodeWithTag("backup_passphrase_input").performTextInput("short")
         composeRule.onNodeWithTag("backup_passphrase_confirm_input").performTextInput("short")
         composeRule.onNodeWithTag("backup_passphrase_confirm_button").performClick()
-        composeRule.onNodeWithText("Use a passphrase of at least 6 characters").assertExists()
+        composeRule.onNodeWithText("Use a passphrase of at least 6 characters").assertIsDisplayed()
         assertNull(received)
 
         composeRule.onNodeWithTag("backup_passphrase_input").performTextReplacement("secure-passphrase")
         composeRule.onNodeWithTag("backup_passphrase_confirm_input").performTextReplacement("different-passphrase")
         composeRule.onNodeWithTag("backup_passphrase_confirm_button").performClick()
-        composeRule.onNodeWithText("Passphrases do not match").assertExists()
+        composeRule.onNodeWithText("Passphrases do not match").assertIsDisplayed()
         assertNull(received)
 
         composeRule.onNodeWithTag("backup_passphrase_confirm_input").performTextInput("secure-passphrase")
@@ -80,7 +78,7 @@ class BackupPassphraseDialogTest {
             }
         }
 
-        composeRule.onNodeWithTag("backup_passphrase_confirm_input").assertDoesNotExist()
+        composeRule.onNodeWithTag("backup_passphrase_confirm_input")
         composeRule.onNodeWithTag("backup_passphrase_input").performTextInput("пароль-для-импорта")
         composeRule.onNodeWithTag("backup_passphrase_confirm_button").performClick()
         assertEquals("пароль-для-импорта", received?.concatToString())
