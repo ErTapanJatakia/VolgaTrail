@@ -56,7 +56,7 @@ class BackupPassphraseDialogTest {
         composeRule.onNodeWithText("Passphrases do not match").assertIsDisplayed()
         assertNull(received)
 
-        composeRule.onNodeWithTag("backup_passphrase_confirm_input").performTextInput("secure-passphrase")
+        composeRule.onNodeWithTag("backup_passphrase_confirm_input").performTextReplacement("secure-passphrase")
         composeRule.onNodeWithTag("backup_passphrase_confirm_button").performClick()
         assertEquals("secure-passphrase", received?.concatToString())
         assertEquals(false, dismissed)
