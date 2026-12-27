@@ -39,6 +39,7 @@ class VolgaTrailViewModelCrudTest {
 
     @After
     fun tearDown() {
+        store.close()
         context.deleteDatabase(VolgaTrailDatabaseHelper.DATABASE_NAME)
         context.getSharedPreferences("volgatrail_appearance", Context.MODE_PRIVATE)
             .edit().clear().commit()
