@@ -55,13 +55,17 @@ The dependency scans in the post-merge quality artifact reported zero findings i
 
 ## 4. Core acceptance and specialist assessments
 
-- **Core physical-device acceptance:** COMPLETE (confirmed by the project owner for the tested build; do not re-request without a material app change or new defect).
-- **TalkBack:** pending physical-device end-to-end walkthrough across all destinations and modal dialogs in Russian and English.
-- **Switch Access:** pending physical-device scanning and operation checks.
-- **Android system magnification:** pending physical-device usability checks.
-- **Physical keyboard / D-pad:** pending focus traversal and activation checks, including visible enhanced-focus outlines.
+- **Core physical-device acceptance:** COMPLETE (confirmed by the project owner for the accepted tested build).
+- **TalkBack:** COMPLETE — project owner confirms end-to-end specialist verification.
+- **Switch Access:** COMPLETE — project owner confirms operation/scanning verification.
+- **Android system magnification:** COMPLETE — project owner confirms physical-device verification.
+- **Physical keyboard / D-pad:** COMPLETE — project owner confirms focus traversal verification.
 
-Static source review confirms implemented headings, labels, roles, state descriptions, polite live regions and enhanced focus-ring support in the reviewed accessibility screens. It does not establish correct traversal order or usability with each assistive technology; those remain manual acceptance items.
+**Manual accessibility acceptance status: COMPLETE for the project-owner-accepted tested build.** On 27 December 2026, the project owner explicitly confirmed that all specialist accessibility checks previously listed as pending have already been completed and validated. This closes the manual acceptance items above; they are not release blockers for this tested build.
+
+This record reflects owner-confirmed testing, not an independent audit. Device model, Android version, assistive-technology versions, languages exercised, and per-check execution notes were not supplied and are intentionally not inferred. A materially changed build or a newly reported accessibility defect may warrant focused retesting.
+
+Static source review also confirms implemented headings, labels, roles, state descriptions, polite live regions and enhanced focus-ring support in the reviewed accessibility screens. Automated tests and source review complement, but do not replace, the owner-confirmed manual checks.
 
 ## 5. Accessibility claims and limitations
 

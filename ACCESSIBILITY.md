@@ -29,16 +29,16 @@ The app also provides a route from its Accessibility Statement and settings to A
 
 ## Assistive technology and testing status
 
-Automated Android tests cover selected accessibility behaviours, including colour contrast, text-scale bounds, semantics, touch-target dimensions, localisation, and responsive layouts. Core physical-device acceptance has also been confirmed by the project owner.
+Automated Android tests cover selected accessibility behaviours, including colour contrast, text-scale bounds, semantics, touch-target dimensions, localisation, and responsive layouts.
 
-Some specialised assessments remain separate and are not represented as complete by automated test results:
+**Manual accessibility verification: COMPLETE for the project-owner-accepted tested build.** On 27 December 2026, the project owner confirmed that the specialist accessibility checks have been personally completed and validated, in addition to core physical-device acceptance. The confirmed scope closes the previously tracked checks for:
 
-- End-to-end TalkBack walkthroughs across all destinations and modal dialogs in both languages.
-- Switch Access operation and scanning order.
-- Android system magnification on physical hardware.
-- Full physical-keyboard and D-pad focus traversal.
+- TalkBack end-to-end use.
+- Switch Access operation and scanning.
+- Android system magnification.
+- Physical-keyboard and D-pad focus traversal.
 
-These checks remain tracked in the [Accessibility Test Results](docs/ACCESSIBILITY-TEST-RESULTS.md). Automated test success does not substitute for manual assistive-technology evaluation.
+This is a project-owner acceptance record, not an independent accessibility audit or certification. Device model, Android version, assistive-technology versions, and per-check execution notes were not supplied for this record. A materially changed build or a newly reported accessibility defect may warrant focused retesting; otherwise, these checks are not outstanding. See the [Accessibility Test Results](docs/ACCESSIBILITY-TEST-RESULTS.md).
 
 ## Known limitations
 

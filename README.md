@@ -83,11 +83,13 @@ Read the implementation-level [Privacy and Data-Flow Disclosure](docs/PRIVACY-DA
 
 Accessibility is an engineering priority, not a badge-only exercise. The app includes adjustable text sizing, high-contrast mode, reduced-motion support, enhanced focus outlines, descriptive status labels, and responsive layouts.
 
-The project uses **WCAG 2.2 Level AA as a design and engineering target**. This is not a claim of independent certification or a blanket assertion of full conformance. Automated checks and core device acceptance are documented separately from specialised assistive-technology assessments.
+The project uses **WCAG 2.2 Level AA as a design and engineering target**. This is not a claim of independent certification or a blanket assertion of full conformance. Automated checks and core device acceptance are documented separately from manual assistive-technology acceptance.
+
+The project owner has confirmed completion and validation of TalkBack, Switch Access, Android magnification, and physical keyboard/D-pad checks for the accepted tested build. This is owner-confirmed testing, not independent certification.
 
 - [Accessibility Statement](ACCESSIBILITY.md)
 - [Accessibility implementation record](docs/ACCESSIBILITY-IMPLEMENTATION.md)
-- [Accessibility test results and remaining assessments](docs/ACCESSIBILITY-TEST-RESULTS.md)
+- [Accessibility test results and acceptance record](docs/ACCESSIBILITY-TEST-RESULTS.md)
 
 ## Build from source
 
