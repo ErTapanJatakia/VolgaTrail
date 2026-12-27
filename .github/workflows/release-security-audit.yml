@@ -49,7 +49,11 @@ jobs:
           STORE_PASS="$(openssl rand -hex 24)"
           KEY_PASS="$(openssl rand -hex 24)"
           KEYSTORE="$RUNNER_TEMP/volgatrail-ci-audit.jks"
+          # Mask ephemeral credentials before they enter later step environments.
+          echo "::add-mask::$STORE_PASS"
+          echo "::add-mask::$KEY_PASS"
           keytool -genkeypair -noprompt -v \
+            -storetype JKS \
             -keystore "$KEYSTORE" \
             -storepass "$STORE_PASS" \
             -keypass "$KEY_PASS" \
@@ -57,6 +61,11 @@ jobs:
             -keyalg RSA -keysize 3072 -validity 2 \
             -dname "CN=VolgaTrail CI Audit Only, OU=NonProduction, O=VolgaTrail, C=IN"
           chmod 600 "$KEYSTORE"
+          # Verify the private-key entry can be recovered with the configured key password.
+          keytool -certreq -rfc -keystore "$KEYSTORE" -storetype JKS \
+            -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+            -alias ci-audit-only -file "$RUNNER_TEMP/volgatrail-ci-audit.csr" >/dev/null
+          rm -f "$RUNNER_TEMP/volgatrail-ci-audit.csr"
           {
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE"
             echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASS"
