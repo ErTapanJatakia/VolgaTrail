@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.volgatrail.app.ui.components.BackupPassphraseDialog
 import com.volgatrail.app.ui.theme.AppearanceMode
 import com.volgatrail.app.ui.theme.VolgaTrailTheme
@@ -50,8 +51,8 @@ class BackupPassphraseDialogTest {
         composeRule.onNodeWithText("Use a passphrase of at least 6 characters").assertExists()
         assertNull(received)
 
-        composeRule.onNodeWithTag("backup_passphrase_input").performTextInput("secure-passphrase")
-        composeRule.onNodeWithTag("backup_passphrase_confirm_input").performTextInput("different-passphrase")
+        composeRule.onNodeWithTag("backup_passphrase_input").performTextReplacement("secure-passphrase")
+        composeRule.onNodeWithTag("backup_passphrase_confirm_input").performTextReplacement("different-passphrase")
         composeRule.onNodeWithTag("backup_passphrase_confirm_button").performClick()
         composeRule.onNodeWithText("Passphrases do not match").assertExists()
         assertNull(received)
