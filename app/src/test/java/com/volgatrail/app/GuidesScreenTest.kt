@@ -119,9 +119,9 @@ class GuidesScreenTest {
         }
 
         guides.forEach { guide ->
-            composeRule.onNodeWithTag("guide_card_${guide.id}").assertIsDisplayed()
+            composeRule.onNodeWithTag("guide_card_${guide.id}").performScrollTo().assertIsDisplayed()
         }
         // Seven bundled guides leave one item in the final two-column row.
-        composeRule.onNodeWithTag("guide_card_${guides.last().id}").assertIsDisplayed()
+        composeRule.onNodeWithTag("guide_card_${guides.last().id}").performScrollTo().assertIsDisplayed()
     }
 }
