@@ -5,12 +5,15 @@ import org.gradle.api.tasks.testing.Test
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 
 plugins {
+    // Resolve from the root buildscript classpath so its transitive dependencies
+    // retain the security pins while Kotlin DSL generates Android type-safe accessors.
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("dev.detekt")
     // Registers JacocoTaskExtension on JVM Test tasks for Robolectric agent options.
     id("jacoco")
 }
+
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 
