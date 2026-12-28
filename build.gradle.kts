@@ -33,7 +33,7 @@ buildscript {
         classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:2.4.21")
         // Resolve Detekt from this classpath too, avoiding a separately resolved
         // pluginManagement graph outside the root buildscript dependency rules.
-        classpath("dev.detekt:dev.detekt.gradle.plugin:2.0.0-alpha.7")
+        classpath("dev.detekt:dev.detekt.gradle.plugin:2.0.0-alpha.8")
     }
 }
 
